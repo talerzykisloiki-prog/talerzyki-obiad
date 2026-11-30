@@ -4,6 +4,7 @@
 // Pierwsze uruchomienie: wybierz funkcję `przygotuj` i kliknij „Uruchom”.
 // ═══════════════════════════════════════════════════════════════
 
+const ARK_BRAK = 'Brak';
 const ARK_ZAM = 'Zamówienia', ARK_SPEC = 'Specjały', ARK_UST = 'Ustawienia', ARK_MIE = 'Miejsca';
 const STRONA = 'https://talerzykisloiki-prog.github.io/talerzyki-obiad/';
 const TZ = 'Europe/Warsaw';
@@ -122,6 +123,43 @@ function writeSpecials(text) {
   sh.getRange('G1').setValue(warsawNow().date);
   dropCache();
 }
+// ─── Brak na dziś (arkusz „Brak”: Data | Id dania | Nazwa | Uwaga) ───
+function brakSheet() {
+  let sh = ss().getSheetByName(ARK_BRAK);
+  if (!sh) {
+    sh = ss().insertSheet(ARK_BRAK);
+    sh.getRange(1, 1, 1, 4).setValues([['Data', 'Id dania', 'Nazwa', 'Uwaga']]).setFontWeight('bold');
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(1, 110); sh.setColumnWidth(2, 160); sh.setColumnWidth(3, 320); sh.setColumnWidth(4, 360);
+    sh.getRange('F1').setValue('Dania z dzisiejszą datą znikają dziś z menu i nie da się ich zamówić. Wpisuje je skill „menu” (dzień po dniu); stare daty zostają jako historia.').setWrap(true);
+    sh.setColumnWidth(6, 360);
+  }
+  return sh;
+}
+function readBrak(date) {
+  const sh = brakSheet(), n = sh.getLastRow();
+  const keys = [], list = [];
+  if (n < 2) return { keys, list };
+  for (const r of sh.getRange(2, 1, n - 1, 3).getValues()) {
+    if (cellStr(r[0]) !== date) continue;
+    if (r[1]) keys.push(normKey(r[1]));
+    if (r[2]) keys.push(normKey(r[2]));
+    list.push({ id: String(r[1] || ''), name: String(r[2] || '') });
+  }
+  return { keys: keys.filter((k, i) => k && keys.indexOf(k) === i), list };
+}
+function writeBrak(items) {
+  const sh = brakSheet(), today = warsawNow().date, n = sh.getLastRow();
+  if (n > 1) {
+    const dates = sh.getRange(2, 1, n - 1, 1).getValues();
+    for (let i = dates.length - 1; i >= 0; i--) if (cellStr(dates[i][0]) === today) sh.deleteRow(i + 2);
+  }
+  const rows = (Array.isArray(items) ? items : []).slice(0, 100).map(x => ["'" + today, clean(x.id, 60), clean(x.name, 120), clean(x.note, 200)]).filter(r => r[1] || r[2]);
+  for (const r of rows) { sh.appendRow(r); sh.getRange(sh.getLastRow(), 1).setNumberFormat('@').setValue(today); }
+  dropCache();
+  return rows.length;
+}
 function state() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('stan');
@@ -134,7 +172,7 @@ function dropCache() { try { CacheService.getScriptCache().remove('stan'); } cat
 function stateFresh() {
   const s = settings(), sp = readSpecials(), today = warsawNow().date;
   const open = !/^(nie|no|false|0)$/i.test(String(s['Przyjmujemy zamówienia'] || 'TAK').trim());
-  return { today, specialsText: sp.text, specialsDate: sp.date, specials: sp.date === today ? parseSpecials(sp.text) : [], open, message: String(s['Komunikat gdy wyłączone'] || '') };
+  return { today, specialsText: sp.text, specialsDate: sp.date, specials: sp.date === today ? parseSpecials(sp.text) : [], hidden: readBrak(today).keys, open, message: String(s['Komunikat gdy wyłączone'] || '') };
 }
 
 // ─── Wejścia HTTP ───
@@ -145,8 +183,9 @@ function doGet(e) {
       const m = miejscePoKodzie(e.parameter.m);
       if (!m) return out(LOCKED);
       const s = state();
-      return out({ today: s.today, specials: s.specials, open: s.open, message: s.message, loc: publicLoc(m) });
+      return out({ today: s.today, specials: s.specials, hidden: s.hidden, open: s.open, message: s.message, loc: publicLoc(m) });
     }
+    if (a === 'brak') { const t = warsawNow().date; return out({ today: t, items: readBrak(t).list }); }
     if (a === 'status') return out(orderStatus(String(e.parameter.id || '')));
     return out({ ok: true, app: 'Obiad do biura' });
   } catch (err) { return out({ error: 'Błąd serwera: ' + err.message }); }
@@ -205,7 +244,7 @@ function placeOrder(body) {
   setDiscount(PROFILES[loc.profile].discount);
   for (const raw of body.items) {
     const it = findItem(raw.id, st.specials);
-    if (!it) return { error: 'Któreś danie jest już niedostępne. Odśwież menu.' };
+    if (!it || isHidden(it, st.hidden)) return { error: 'Któreś danie jest już niedostępne. Odśwież menu.' };
     if (!allowedFor(it, loc.profile) || !(it.price > 0)) return { error: 'Któreś danie jest już niedostępne. Odśwież menu.' };
     if (it.special && day !== st.today) return { error: 'Specjały dnia można zamówić tylko na dziś.' };
     const qty = Math.min(Math.max(parseInt(raw.qty, 10) || 1, 1), 20);
@@ -322,6 +361,7 @@ function panel(body) {
     sheet(ARK_ZAM).getRange(row, C.status).setValue(STATUS_TXT[body.status]);
     return { ok: true };
   }
+  if (op === 'brak') return { ok: true, n: writeBrak(body.items), today: warsawNow().date };
   if (op === 'specjaly') { writeSpecials(body.text || {}); return { ok: true }; }
   if (op === 'stan') {
     setSetting('Przyjmujemy zamówienia', body.open ? 'TAK' : 'NIE');

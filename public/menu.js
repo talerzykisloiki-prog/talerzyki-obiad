@@ -262,8 +262,17 @@ export const PROFILES = {
   joga: { discount: 0, specials: false },
 };
 // Które kategorie widzi dane miejsce (napoje wszędzie na końcu)
-export function profileCategories(profile) {
-  return profileCategoriesRaw(profile).map(c => ({ ...c, items: c.items.filter(i => i.price > 0) })).filter(c => c.items.length);
+export function profileCategories(profile, hidden) {
+  return profileCategoriesRaw(profile).map(c => ({ ...c, items: c.items.filter(i => i.price > 0 && !isHidden(i, hidden)) })).filter(c => c.items.length);
+}
+
+// Dania „brak na dziś” (arkusz „Brak”): klucz = id lub nazwa bez ogonków i wielkości liter.
+export function normKey(s) {
+  return String(s == null ? '' : s).toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+export function isHidden(it, hidden) {
+  if (!hidden || !hidden.length || !it) return false;
+  return hidden.indexOf(normKey(it.id)) >= 0 || hidden.indexOf(normKey(it.name)) >= 0;
 }
 function profileCategoriesRaw(profile) {
   const gymNames = GYM_CATEGORIES.flatMap(c => c.items.map(i => i.name));

@@ -1,8 +1,8 @@
 import {
-  CATEGORIES, PROFILES, profileCategories, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
+  CATEGORIES, PROFILES, profileCategories, isHidden, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
   findItem, unitPrice, halfPrice, zl, OPEN_FROM, OPEN_TO, LEAD_MIN, SLOT_STEP, PIETRA,
   ASAP, setDiscount, disc,
-} from './menu.js?v=15';
+} from './menu.js?v=16';
 import { API_URL } from './config.js?v=11';
 
 // Tajny kod miejsca z linku (?m=…). Bez niego nie da się zamówić.
@@ -75,9 +75,9 @@ function vibrate() { try { navigator.vibrate && navigator.vibrate(15); } catch {
 // ─── Stan ───
 let profil = store.get(K_PROFIL, null);
 let koszyk = store.get(K_KOSZYK, []);
-let server = { today: warsawNow().date, specials: [], open: true, message: '' };
+let server = { today: warsawNow().date, specials: [], hidden: [], open: true, message: '' };
 let serverFresh = false; // czy mamy już świeżą odpowiedź z Google
-const allSpecials = () => server.specials;
+const allSpecials = () => (server.specials || []).filter(s => !isHidden(s, server.hidden));
 
 // ─── Profile miejsc: standard / gym (menu fit z makro) / galeria (menu główne −10%) ───
 // Profil i zniżkę podaje serwer (z typu miejsca w arkuszu). Tu tylko teksty i styl.
@@ -316,7 +316,7 @@ function renderMenu() {
       <div class="cat-head"><h2>Specjały <em>dnia</em></h2><span class="badge">tylko dziś</span></div>
       <p class="cat-note">Dania główne z dodatkiem i surówkami w cenie.</p>${h}</section>` });
   }
-  for (const c of profileCategories(profileId())) {
+  for (const c of profileCategories(profileId(), server.hidden)) {
     cats.push({ id: c.id, name: c.name, count: c.items.length, html: `<section class="cat" id="c-${c.id}">
       <div class="cat-head"><h2>${esc(c.name)}</h2></div>
       ${c.note ? `<p class="cat-note">${esc(c.note)}</p>` : ''}
@@ -490,10 +490,10 @@ function saveCart() { store.set(K_KOSZYK, koszyk); updateCartbar(); }
 function cleanCart() {
   // usuń pozycje, których już nie ma (np. wczorajsze specjały)
   const before = koszyk.length;
-  koszyk = koszyk.filter(l => findItem(l.id, allSpecials()));
+  koszyk = koszyk.filter(l => { const it = findItem(l.id, allSpecials()); return it && !isHidden(it, server.hidden); });
   if (koszyk.length !== before) store.set(K_KOSZYK, koszyk);
 }
-const known = () => koszyk.filter(l => findItem(l.id, allSpecials()));
+const known = () => koszyk.filter(l => { const it = findItem(l.id, allSpecials()); return it && !isHidden(it, server.hidden); });
 const lineUnit = l => { const it = findItem(l.id, allSpecials()); return it ? unitPrice(it, l) : 0; };
 const cartTotal = () => known().reduce((a, l) => a + lineUnit(l) * l.qty, 0);
 const cartCount = () => known().reduce((a, l) => a + l.qty, 0);
@@ -745,7 +745,7 @@ function route() {
   const known = cached && cached.kod === KOD && cached.loc;
   if (known) {
     server = { ...cached };
-    if (cached.today !== warsawNow().date) { server.specials = []; server.today = warsawNow().date; }
+    if (cached.today !== warsawNow().date) { server.specials = []; server.hidden = []; server.today = warsawNow().date; }
     route();
   } else {
     // Pierwsza wizyta: formularz od razu, miejsce dojedzie z Google za chwilę.
