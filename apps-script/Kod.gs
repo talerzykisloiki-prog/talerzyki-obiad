@@ -76,8 +76,6 @@ const CATEGORIES = [
         desc: 'Grillowany kurczak, mix sałat, warzywa, gorący ryż, lekki sos gyros i winegret' },
       { id: 'halloumi', name: 'Hallo halloumi', price: 3400,
         desc: 'Ser halloumi z sezonowymi owocami i warzywami, dressing żurawinowy' },
-      { id: 'grecka', name: 'Grecka klasyczna', price: 3000,
-        desc: 'Ogórek, pomidor, czerwona cebulka, oliwki i feta z oliwą i ziołami' },
     ],
   },
   {
