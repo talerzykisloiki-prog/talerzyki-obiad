@@ -1,4 +1,4 @@
-// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-11-30 10:20 (node apps-script/zbuduj.mjs).
+// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-02 08:04 (node apps-script/zbuduj.mjs).
 // Wklej CAŁOŚĆ do edytora Apps Script (Rozszerzenia → Apps Script) w miejsce kodu.
 
 // ═══════════════════════════════════════════════════════════════
@@ -122,7 +122,7 @@ const CATEGORIES = [
         desc: '2 szt. z masłem orzechowym, prażonym jabłkiem i polewą czekoladową' },
       { id: 'ciasto-dnia', name: 'Ciasto dnia', price: 1600, desc: 'Domowe wypieki. Zapytamy, co dziś jest' },
       { id: 'sernik-keto', name: 'Sernik keto', price: 1800, desc: 'Bez cukru i pszenicy, z liofilizowanymi malinami' },
-      { id: 'ciastko', name: 'Ciastko', price: 500, desc: 'Kruche maślane ciastko z dodatkami' },
+      { id: 'ciastko', name: 'Ciastko', price: 700, desc: 'Kruche maślane ciastko z dodatkami' },
     ],
   },
 ];

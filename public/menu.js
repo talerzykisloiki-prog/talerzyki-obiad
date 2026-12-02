@@ -119,7 +119,7 @@ export const CATEGORIES = [
         desc: '2 szt. z masłem orzechowym, prażonym jabłkiem i polewą czekoladową' },
       { id: 'ciasto-dnia', name: 'Ciasto dnia', price: 1600, desc: 'Domowe wypieki. Zapytamy, co dziś jest' },
       { id: 'sernik-keto', name: 'Sernik keto', price: 1800, desc: 'Bez cukru i pszenicy, z liofilizowanymi malinami' },
-      { id: 'ciastko', name: 'Ciastko', price: 500, desc: 'Kruche maślane ciastko z dodatkami' },
+      { id: 'ciastko', name: 'Ciastko', price: 700, desc: 'Kruche maślane ciastko z dodatkami' },
     ],
   },
 ];
