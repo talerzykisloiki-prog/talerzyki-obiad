@@ -127,7 +127,7 @@ export const CATEGORIES = [
 // Pół porcji - wszystkie dania
 for (const c of CATEGORIES) for (const it of c.items) it.half = true;
 
-// ═══ Menu dla siłowni (miejsca typu „siłownia”) ═══
+// ═══ Fit menu dla studia jogi (profil joga). Siłownia ma od 04.12.2026 FLEX_CATEGORIES niżej ═══
 // Tylko te 4 dania. Wartości odżywcze SZACUNKOWE (tabele składu żywności, gramatury od kuchni).
 // kcal, b = białko, t = tłuszcz, w = węglowodany, fib = błonnik (g); g = waga porcji (g).
 // Na siłowni dodatki mają też makaron. Ceny: TYMCZASOWE (do potwierdzenia przez właściciela).
@@ -153,6 +153,51 @@ export const GYM_CATEGORIES = [
     ],
   },
 ];
+
+// ═══ Menu FlexFit (profil gym), od 04.12.2026 ═══
+// Dostępne cały dzień. Makro: tools/makro.py (gramatury Doroty 04.12.2026, tabele składu, wartości szacunkowe).
+// m = { kcal, b: białko, t: tłuszcz, w: węglowodany } w gramach. price 0 = czeka na cenę (niewidoczne).
+const fx = (id, name, price, desc, m, extra) => ({ id, name, price, desc, macro: m, flex: true, ...(extra || {}) });
+export const FLEX_CATEGORIES = [
+  { id: 'fx-salatki', name: 'Sałatki',
+    items: [
+      fx('fx-klasyk', 'Kurczak klasyk', 3400, 'Delikatny grillowany kurczak na miksie świeżych sałat z chrupiącymi warzywami, podawany z sosem ziołowym i jogurtowo-ziołowym.', { kcal: 499, b: 32, t: 34, w: 15 }),
+      fx('fx-halloumi', 'Hallo halloumi', 3400, 'Wytrawno-słodka sałatka z serem halloumi w wersji sezonowej z owocami i warzywami. Do tego miksy sałat i dressing na bazie sosu z żurawiny.', { kcal: 696, b: 27, t: 48, w: 41 }),
+      fx('fx-gyros', 'Fit Gyros', 3400, 'Lekka i sycąca sałatka z grillowanym kurczakiem, do tego mix sałat, świeże warzywa, gorący ryż, lekki sos gyrosowy i winegret.', { kcal: 627, b: 35, t: 37, w: 36 }),
+      fx('fx-ciepla', 'Na ciepło', 3400, 'W roli głównej pieczone warzywa: cukinia, papryka, marchewka, pieczarki skropione oliwą ziołową ze świeżymi warzywami.', { kcal: 297, b: 4, t: 25, w: 14 }),
+      fx('fx-ciepla-kurczak', 'Na ciepło z kurczakiem', 3800, 'Pieczone warzywa: cukinia, papryka, marchewka, pieczarki skropione oliwą ziołową ze świeżymi warzywami, z grillowanym kurczakiem.', { kcal: 473, b: 31, t: 32, w: 14 }),
+    ] },
+  { id: 'fx-wrapy', name: 'Wrapy',
+    items: [
+      fx('fx-wrap-kurczak', 'Grill kurczak', 3200, 'Grillowany filet z kurczaka z warzywami z sosem ziołowo-jogurtowym.', { kcal: 469, b: 28, t: 17, w: 49 }),
+      fx('fx-wrap-halloumi', 'Słodkie halloumi', 3200, 'Podsmażone halloumi, z warzywami, sosem żurawinowym i owocami granatu.', { kcal: 628, b: 25, t: 26, w: 73 }),
+      fx('fx-wrap-orient', 'Orientalny', 3400, 'Chrupiący kurczak w panierce sezamowej z sosem mango-chilli z warzywami.', { kcal: 571, b: 23, t: 17, w: 82 }),
+      fx('fx-wrap-szarpane', 'Szarpane z pieca', 3400, 'Pieczone aromatyczne mięso z karkówki z warzywami i sosem gyrosowym.', { kcal: 754, b: 28, t: 50, w: 48 },
+        { variants: { label: 'Ostrość', options: [{ name: 'Łagodny' }, { name: 'Na ostro' }] } }),
+    ] },
+  { id: 'fx-nalesniki', name: 'Naleśniki wytrawne',
+    items: [
+      fx('fx-nal-kurczak', 'Zielone z kurczakiem', 3200, '2 szt. naleśników zielonych ze szpinakiem smażonym, z grillowanym kurczakiem, do tego sałatka ze świeżych warzyw z sosem winegret oraz jogurtowo-ziołowym.', { kcal: 423, b: 30, t: 18, w: 34 }),
+      fx('fx-nal-feta', 'Zielone z fetą', 3200, '2 szt. naleśników zielonych ze szpinakiem smażonym, z fetą, do tego sałatka ze świeżych warzyw z sosem winegret oraz jogurtowo-ziołowym.', { kcal: 546, b: 23, t: 33, w: 38 }),
+    ] },
+  { id: 'fx-makarony', name: 'Makarony',
+    items: [
+      fx('fx-zielony-kurczak', 'Zielony z kurczakiem', 3200, 'Makaron z sosem szpinakowym i grillowanym kurczakiem.', { kcal: 535, b: 34, t: 12, w: 69 }),
+      fx('fx-zielony-feta', 'Zielony z fetą', 3200, 'Makaron z sosem szpinakowym i fetą.', { kcal: 658, b: 27, t: 28, w: 72 }),
+      fx('fx-bezowy', 'Beżowy', 3200, 'Makaron z sosem śmietanowo-grzybowym.', { kcal: 562, b: 15, t: 24, w: 67 }),
+      fx('fx-bezowy-kurczak', 'Beżowy z grillowanym kurczakiem', 3600, 'Makaron z sosem śmietanowo-grzybowym i grillowanym kurczakiem.', { kcal: 650, b: 34, t: 26, w: 67 }),
+      fx('fx-bolognese', 'Spaghetti bolognese', 3000, 'Z aromatycznym sosem pomidorowym i mielonym mięsem z karkówki, oprószony parmezanem.', { kcal: 624, b: 29, t: 25, w: 68 }),
+    ] },
+  { id: 'fx-pierogi', name: 'Pierogowo',
+    items: [
+      fx('fx-ruskie', 'Ruskie', 3200, '7 szt. domowych pierogów z farszem ziemniaczano-serowym, z okrasą z cebulki i łyżką kwaśnej śmietany.', { kcal: 615, b: 27, t: 22, w: 77 }),
+      fx('fx-z-miesem', 'Z mięsem', 3400, '7 szt. domowych pierogów z farszem mięsnym z okrasą z cebulki i łyżką kwaśnej śmietany.', { kcal: 850, b: 52, t: 45, w: 57 }),
+    ] },
+];
+// Od tej godziny siłownia może zamawiać też specjały dnia, dania obiadowe i desery z ekranu (czas Polski)
+export const GYM_EXTRA_FROM = '12:00';
+export const GYM_EXTRA_CATS = ['obiady', 'slodkie'];   // dania mięsne i desery (aktualne wg arkusza Brak)
+export const GYM_NO_HALF = true;   // na siłowni nie ma pół porcji
 
 
 // ═══ Napoje (wszędzie) i desery (tylko profil „joga”) ═══
@@ -231,6 +276,7 @@ export function parseSpecials(textByGroup) {
 export function findItem(id, specials) {
   for (const c of CATEGORIES) for (const it of c.items) if (it.id === id) return it;
   for (const c of GYM_CATEGORIES) for (const it of c.items) if (it.id === id) return it;
+  for (const c of FLEX_CATEGORIES) for (const it of c.items) if (it.id === id) return it;
   for (const c of [DRINKS, DESSERTS_JOGA]) for (const it of c.items) if (it.id === id) return it;
   return (specials || []).find(s => s.id === id) || null;
 }
@@ -255,7 +301,7 @@ export function unitPrice(item, opts = {}) {
 //   standard: menu główne · gym: osobne menu fit z makro · galeria: menu główne ze zniżką
 export const PROFILES = {
   standard: { discount: 0, specials: true },
-  gym: { discount: 0, specials: false },
+  gym: { discount: 0, specials: true },   // specjały i dania obiadowe dopiero od GYM_EXTRA_FROM
   galeria: { discount: 10, specials: true },
   joga: { discount: 0, specials: false },
 };
@@ -274,7 +320,7 @@ export function isHidden(it, hidden) {
 }
 function profileCategoriesRaw(profile) {
   const gymNames = GYM_CATEGORIES.flatMap(c => c.items.map(i => i.name));
-  if (profile === 'gym') return [...GYM_CATEGORIES, DRINKS];
+  if (profile === 'gym') return [...FLEX_CATEGORIES, ...CATEGORIES.filter(c => GYM_EXTRA_CATS.includes(c.id)).map(c => ({ ...c, afterNoon: true })), DRINKS];
   if (profile === 'joga') {
     const main = CATEGORIES.map(c => ({ ...c, items: c.items.filter(i => !gymNames.includes(i.name)) })).filter(c => c.items.length);
     return [...GYM_CATEGORIES, ...main, DESSERTS_JOGA, DRINKS];
@@ -285,9 +331,15 @@ function profileCategoriesRaw(profile) {
 export function allowedFor(it, profile) {
   if (it.special) return PROFILES[profile].specials;
   if (it.only) return it.only.indexOf(profile) >= 0;
-  if (it.gym) return profile === 'gym' || profile === 'joga';
+  if (it.flex) return profile === 'gym';
+  if (it.gym) return profile === 'joga';
   if (it.drink) return true;
-  return profile !== 'gym';
+  if (profile === 'gym') return CATEGORIES.some(c => GYM_EXTRA_CATS.includes(c.id) && c.items.includes(it));
+  return true;
+}
+// Czy to danie siłownia może zamówić dopiero od GYM_EXTRA_FROM
+export function gymAfterNoon(it, profile) {
+  return profile === 'gym' && !it.flex && !it.drink;
 }
 export function profileFromType(typ) {
   typ = String(typ || '');
