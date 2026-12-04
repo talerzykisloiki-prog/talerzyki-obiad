@@ -1,4 +1,4 @@
-// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-04 15:11 (node apps-script/zbuduj.mjs).
+// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-04 17:22 (node apps-script/zbuduj.mjs).
 // Wklej CAŁOŚĆ do edytora Apps Script (Rozszerzenia → Apps Script) w miejsce kodu.
 
 // ═══════════════════════════════════════════════════════════════
@@ -15,7 +15,7 @@
 const ASAP = 'jak najszybciej';
 
 const DODATKI = [
-  'Młode ziemniaczki z koperkiem',
+  'Ziemniaki z koperkiem',
   'Ryż biały',
   'Kasza bulgur',
   'Kasza gryczana niepalona',

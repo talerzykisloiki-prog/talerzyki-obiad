@@ -12,7 +12,7 @@
 export const ASAP = 'jak najszybciej';
 
 export const DODATKI = [
-  'Młode ziemniaczki z koperkiem',
+  'Ziemniaki z koperkiem',
   'Ryż biały',
   'Kasza bulgur',
   'Kasza gryczana niepalona',
