@@ -1,8 +1,8 @@
 import {
   CATEGORIES, PROFILES, profileCategories, isHidden, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
   findItem, unitPrice, halfPrice, zl, OPEN_FROM, OPEN_TO, LEAD_MIN, SLOT_STEP, PIETRA,
-  ASAP, setDiscount, disc,
-} from './menu.js?v=17';
+  ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM,
+} from './menu.js?v=18';
 import { API_URL } from './config.js?v=11';
 
 // Tajny kod miejsca z linku (?m=…). Bez niego nie da się zamówić.
@@ -139,12 +139,17 @@ function applyTheme() {
   $('.menu-foot').innerHTML = `${T.foot}<br>Masz pytanie lub alergię? <a href="tel:+48728343338">Zadzwoń: 728 343 338</a>`;
   $('#vDone h1').innerHTML = T.doneH;
 }
-const macroLine = m => `<span class="mc k"><b>${m.kcal}</b> kcal</span><span class="mc"><b>${m.b}</b> g białka</span><span class="mc"><b>${m.t}</b> g tł.</span><span class="mc"><b>${m.w}</b> g węgl.</span>`;
+// Makro: kcal przy nazwie dania, 3 makroskładniki w różnych kolorach z podpisem
+const macroLine = m => `<span class="mc b">Białko <b>${m.b} g</b></span><span class="mc t">Tłuszcz <b>${m.t} g</b></span><span class="mc w">Węglowodany <b>${m.w} g</b></span>`;
+const kcalTag = m => m ? ` <span class="kcal">${m.kcal} kcal</span>` : '';
+// Siłownia: specjały i dania obiadowe dopiero od GYM_EXTRA_FROM (serwer sprawdza to samo)
+const canHalf = it => !!it.half && !isGym();   // siłownia: bez pół porcji
+const lockedNow = it => gymAfterNoon(it, profileId()) && warsawNow().minutes < toMin(GYM_EXTRA_FROM);
 function macroTable(m) {
   const row = (n, v, u, sub) => `<div class="mt-row${sub ? ' sub' : ''}"><span>${n}</span><b>${v} ${u}</b></div>`;
-  return `<div class="macro-card"><div class="mt-head"><b>Wartości odżywcze</b><span>porcja ${m.g} g</span></div>
+  return `<div class="macro-card"><div class="mt-head"><b>Wartości odżywcze</b><span>${m.g ? `porcja ${m.g} g` : 'cała porcja'}</span></div>
     <div class="mt-big"><div><b>${m.kcal}</b><span>kcal</span></div><div><b>${m.b}</b><span>białko g</span></div><div><b>${m.t}</b><span>tłuszcz g</span></div><div><b>${m.w}</b><span>węgl. g</span></div></div>
-    ${row('Błonnik', m.fib, 'g', true)}
+    ${m.fib != null ? row('Błonnik', m.fib, 'g', true) : ''}
     <p class="mt-note">Wartości szacunkowe, z gramatur kuchni.${m.noSide ? ' Dodatek wybrany osobno nie jest wliczony (zwykle +130-190 kcal).' : ''}</p></div>`;
 }
 
@@ -254,7 +259,7 @@ function openMenuRefresh() {
   if (!server.open) { cb.hidden = false; cb.textContent = server.message || 'W tej chwili nie przyjmujemy zamówień online. Zadzwoń: 728 343 338.'; }
   else if (timed() ? !slotsFor(today).length : asapDay() !== today) { cb.hidden = false; cb.textContent = `Na dziś już nie zdążymy. Możesz zamówić na ${dayLabel(nextWorkday(today), today).long}.`; }
   else cb.hidden = true;
-  $('#leadInfo').textContent = (!profLoc().office && fixedTimes().length) ? `Darmowy dowóz do: ${profLoc().name}, o stałych godzinach (${fixedTimes().join(', ')}). Zamów najpóźniej 90 minut wcześniej.` : profLoc().office ? 'Zamów najpóźniej 90 minut przed dostawą. Dowozimy Pon.-Sob. 11:30-18:30.' : (isGym() ? `Dowozimy na siłownię: ${profLoc().name}. Zamów rano, dowozimy, jak tylko będzie gotowe.` : isGaleria() ? `Dowozimy do: ${profLoc().name}. Ceny w menu są już o 10% niższe dla Was.` : `Dowozimy do: ${profLoc().name}.`);
+  $('#leadInfo').textContent = (!profLoc().office && fixedTimes().length) ? `Darmowy dowóz do: ${profLoc().name}, o stałych godzinach (${fixedTimes().join(', ')}). Zamów najpóźniej 90 minut wcześniej.` : profLoc().office ? 'Zamów najpóźniej 90 minut przed dostawą. Dowozimy Pon.-Sob. 11:30-18:30.' : (isGym() ? `Dowozimy na siłownię: ${profLoc().name}. Fit menu zamówisz cały dzień, specjały dnia, dania obiadowe i desery od 12:00.` : isGaleria() ? `Dowozimy do: ${profLoc().name}. Ceny w menu są już o 10% niższe dla Was.` : `Dowozimy do: ${profLoc().name}.`);
   renderHalfPromo();
   renderMenu();
   updateCartbar();
@@ -288,12 +293,14 @@ function dishHTML(it) {
   const inCart = koszyk.filter(l => l.id === it.id).reduce((a, l) => a + l.qty, 0);
   const tags = [];
   if (it.sides) tags.push('dodatki w cenie');
-  return `<button class="dish" type="button" data-id="${esc(it.id)}">
+  const locked = lockedNow(it);
+  if (locked) tags.unshift(`zamówisz od ${GYM_EXTRA_FROM}`);
+  return `<button class="dish${locked ? ' locked' : ''}" type="button" data-id="${esc(it.id)}"${locked ? ' aria-disabled="true"' : ''}>
     <div class="dish-body">
-      <div class="dish-name">${esc(it.name)}</div>
+      <div class="dish-name">${esc(it.name)}${kcalTag(it.macro)}</div>
       ${it.desc ? `<div class="dish-desc">${esc(it.desc)}</div>` : ''}
       ${it.macro ? `<div class="dish-macro">${macroLine(it.macro)}</div>` : ''}
-      <div class="dish-meta"><span class="dish-price price">${zl(disc(it.price))}</span>${it.half ? `<span class="dish-half price">½ porcji ${zl(halfPrice(it))}</span>` : ''}${tags.map(t => `<span class="dish-tag">${t}</span>`).join('')}${inCart ? `<span class="incart">${inCart} w koszyku</span>` : ''}</div>
+      <div class="dish-meta"><span class="dish-price price">${zl(disc(it.price))}</span>${canHalf(it) ? `<span class="dish-half price">½ porcji ${zl(halfPrice(it))}</span>` : ''}${tags.map(t => `<span class="dish-tag">${t}</span>`).join('')}${inCart ? `<span class="incart">${inCart} w koszyku</span>` : ''}</div>
     </div>
     ${it.img
       ? `<div class="dish-thumb"><img src="img/sm/${esc(it.img)}" alt="" loading="lazy" decoding="async" width="84" height="84"><span class="plus">+</span></div>`
@@ -314,12 +321,12 @@ function renderMenu() {
     }
     cats.push({ id: 'specjaly', name: 'Specjały dnia', count: sp.length, html: `<section class="cat special" id="c-specjaly">
       <div class="cat-head"><h2>Specjały <em>dnia</em></h2><span class="badge">tylko dziś</span></div>
-      <p class="cat-note">Dania główne z dodatkiem i surówkami w cenie.</p>${h}</section>` });
+      <p class="cat-note">${isGym() ? `Do zamówienia od ${GYM_EXTRA_FROM}. ` : ''}Dania główne z dodatkiem i surówkami w cenie.</p>${h}</section>` });
   }
   for (const c of profileCategories(profileId(), server.hidden)) {
     cats.push({ id: c.id, name: c.name, count: c.items.length, html: `<section class="cat" id="c-${c.id}">
       <div class="cat-head"><h2>${esc(c.name)}</h2></div>
-      ${c.note ? `<p class="cat-note">${esc(c.note)}</p>` : ''}
+      ${(c.note || c.afterNoon) ? `<p class="cat-note">${c.afterNoon ? `Aktualne z ekranu w restauracji, do zamówienia od ${GYM_EXTRA_FROM}. ` : ''}${esc(c.note || '')}</p>` : ''}
       ${c.items.map(dishHTML).join('')}</section>` });
   }
   $('#cats').innerHTML = cats.map(c => c.html).join('');
@@ -332,6 +339,7 @@ function renderMenu() {
 $('#cats').addEventListener('click', e => {
   const d = e.target.closest('.dish'); if (!d) return;
   const it = findItem(d.dataset.id, allSpecials());
+  if (it && lockedNow(it)) { renderMenu(); return; }
   if (it) openDish(it);
 });
 function jumpTo(e) {
@@ -408,7 +416,7 @@ function renderDish() {
     : `<div class="sheet-img ph" aria-hidden="true"><span class="ph-mono">TS</span><small>Zdjęcie wkrótce</small></div>`;
   h += `<div class="sheet-title"><h3 id="sheetTitle">${esc(it.name)}</h3>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}<span class="price">${zl(disc(it.price))}</span></div>`;
   if (it.macro) h += macroTable(it.macro);
-  if (it.half) {
+  if (canHalf(it)) {
     const base = unitPrice(it, { variant: cur.variant }), half = unitPrice(it, { variant: cur.variant, half: true });
     h += `<div class="size-seg" role="radiogroup" aria-label="Wielkość porcji">
       <button type="button" role="radio" data-k="size" data-v="0" aria-checked="${!cur.half}"><b>Cała porcja</b><span>${zl(base)}</span></button>
@@ -763,3 +771,12 @@ function route() {
   if (!$('#vStart').hidden) { applyLoc(); if (!known && profilOk(profil)) openMenu(); }
   if (sheetMode === 'cart') renderCart();
 })();
+
+// Siłownia: o 12:00 odblokuj specjały i dania obiadowe bez przeładowania
+let wasLocked = null;
+setInterval(() => {
+  if (!isGym()) return;
+  const l = warsawNow().minutes < toMin(GYM_EXTRA_FROM);
+  if (wasLocked !== null && l !== wasLocked && !$('#vMenu').hidden) renderMenu();
+  wasLocked = l;
+}, 30000);

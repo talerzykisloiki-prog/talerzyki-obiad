@@ -247,8 +247,12 @@ function placeOrder(body) {
     if (!it || isHidden(it, st.hidden)) return { error: 'Któreś danie jest już niedostępne. Odśwież menu.' };
     if (!allowedFor(it, loc.profile) || !(it.price > 0)) return { error: 'Któreś danie jest już niedostępne. Odśwież menu.' };
     if (it.special && day !== st.today) return { error: 'Specjały dnia można zamówić tylko na dziś.' };
+    if (gymAfterNoon(it, loc.profile)) {
+      const [hh, mm] = GYM_EXTRA_FROM.split(':').map(Number), nw = warsawNow();
+      if (day !== nw.date || nw.minutes < hh * 60 + mm) return { error: `Specjały dnia i dania obiadowe zamówisz dziś od ${GYM_EXTRA_FROM}.` };
+    }
     const qty = Math.min(Math.max(parseInt(raw.qty, 10) || 1, 1), 20);
-    const opts = { variant: raw.variant | 0, half: !!raw.half, extras: Array.isArray(raw.extras) ? raw.extras : [] };
+    const opts = { variant: raw.variant | 0, half: !!raw.half && loc.profile !== 'gym', extras: Array.isArray(raw.extras) ? raw.extras : [] };
     const line = { name: it.name, qty };
     if (it.variants) line.variant = (it.variants.options[opts.variant] || it.variants.options[0]).name;
     if (it.half && opts.half) line.half = true;
