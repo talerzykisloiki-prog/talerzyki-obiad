@@ -1,4 +1,4 @@
-// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-04 14:54 (node apps-script/zbuduj.mjs).
+// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-04 15:11 (node apps-script/zbuduj.mjs).
 // Wklej CAŁOŚĆ do edytora Apps Script (Rozszerzenia → Apps Script) w miejsce kodu.
 
 // ═══════════════════════════════════════════════════════════════
@@ -70,7 +70,7 @@ const CATEGORIES = [
   {
     id: 'salatki', name: 'Sałatki', note: 'Do sałatek chrupiący paluch',
     items: [
-      { id: 'kurczak-klasyk', name: 'Kurczak klasyk', price: 3200, img: 'salatka-kurczak.webp',
+      { id: 'kurczak-klasyk', name: 'Kurczak klasyk', price: 3400, img: 'salatka-kurczak.webp',
         desc: 'Grillowany kurczak na miksie sałat z warzywami, sos winegret i jogurtowo-ziołowy' },
       { id: 'fit-gyros', name: 'Fit Gyros', price: 3400,
         desc: 'Grillowany kurczak, mix sałat, warzywa, gorący ryż, lekki sos gyros i winegret' },
@@ -84,7 +84,7 @@ const CATEGORIES = [
       { id: 'zielony', name: 'Zielony', price: 3200,
         desc: 'Makaron w sosie szpinakowym',
         variants: { label: 'Z czym', options: [{ name: 'Z grillowanym kurczakiem' }, { name: 'Z fetą' }] } },
-      { id: 'bezowy', name: 'Beżowy', price: 3000,
+      { id: 'bezowy', name: 'Beżowy', price: 3200,
         desc: 'Makaron w sosie śmietanowo-grzybowym',
         variants: { label: 'Wersja', options: [{ name: 'Klasyczny' }, { name: 'Z grillowanym kurczakiem', delta: 400 }] } },
       { id: 'bolognese', name: 'Spaghetti bolognese', price: 3000,
@@ -97,7 +97,7 @@ const CATEGORIES = [
       { id: 'ruskie', name: 'Pierogi ruskie', price: 3200,
         desc: 'Farsz ziemniaczano-serowy, okrasa z cebulki i kwaśna śmietana',
         extras: [{ id: 'salatka', name: 'Sałatka ze świeżych warzyw z winegretem', price: 500 }] },
-      { id: 'z-miesem', name: 'Pierogi z mięsem', price: 3200,
+      { id: 'z-miesem', name: 'Pierogi z mięsem', price: 3400,
         desc: 'Farsz mięsny, okrasa z cebulki i kwaśna śmietana',
         extras: [{ id: 'salatka', name: 'Sałatka ze świeżych warzyw z winegretem', price: 500 }] },
     ],
