@@ -372,6 +372,16 @@ export const OPEN_TO = '18:30';     // ostatnia dostawa
 export const LEAD_MIN = 90;         // zamówienia do 90 min przed dowozem
 export const SLOT_STEP = 30;        // co ile minut sloty
 export const PIETRA = 12;           // M34: 12 pięter
+// Kiedy w ogóle można złożyć zamówienie online (decyzja właściciela 08.12.2026): Pon.-Sob. 8:30-18:30.
+// Wcześniej rano menu dnia (specjały, Brak) nie jest jeszcze gotowe.
+export const ORDER_FROM = '08:30';
+export const ORDER_TO = '18:30';
+export const ORDER_CLOSED_MSG = 'Zamówienia online przyjmujemy od poniedziałku do soboty, 8:30-18:30.';
+export function orderWindowOpen(date, minutes) {
+  if (new Date(date + 'T12:00:00Z').getUTCDay() === 0) return false;
+  const p = t => { const x = t.split(':').map(Number); return x[0] * 60 + x[1]; };
+  return minutes >= p(ORDER_FROM) && minutes <= p(ORDER_TO);
+}
 // Odbiór w bistro (taxi): konkretna godzina co 15 min, najwcześniej za 30 min
 export const PICKUP_FROM = '11:30';
 export const PICKUP_TO = '18:45';
