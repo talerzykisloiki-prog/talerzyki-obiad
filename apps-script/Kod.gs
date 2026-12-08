@@ -1,4 +1,4 @@
-// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-04 17:22 (node apps-script/zbuduj.mjs).
+// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-08 13:40 (node apps-script/zbuduj.mjs).
 // Wklej CAŁOŚĆ do edytora Apps Script (Rozszerzenia → Apps Script) w miejsce kodu.
 
 // ═══════════════════════════════════════════════════════════════
@@ -307,6 +307,7 @@ const PROFILES = {
   gym: { discount: 0, specials: true },   // specjały i dania obiadowe dopiero od GYM_EXTRA_FROM
   galeria: { discount: 10, specials: true },
   joga: { discount: 0, specials: false },
+  taxi: { discount: 0, specials: true, pickup: true }, // taksówkarze: odbiór w lokalu, telefon obowiązkowy
 };
 // Które kategorie widzi dane miejsce (napoje wszędzie na końcu)
 function profileCategories(profile, hidden) {
@@ -349,6 +350,7 @@ function profileFromType(typ) {
   if (/si[łl]ow|gym/i.test(typ)) return 'gym';
   if (/galer/i.test(typ)) return 'galeria';
   if (/jog/i.test(typ)) return 'joga';
+  if (/tax|taks/i.test(typ)) return 'taxi';
   return 'standard';
 }
 
@@ -373,6 +375,18 @@ const OPEN_TO = '18:30';     // ostatnia dostawa
 const LEAD_MIN = 90;         // zamówienia do 90 min przed dowozem
 const SLOT_STEP = 30;        // co ile minut sloty
 const PIETRA = 12;           // M34: 12 pięter
+// Odbiór w bistro (taxi): konkretna godzina co 15 min, najwcześniej za 30 min
+const PICKUP_FROM = '11:30';
+const PICKUP_TO = '18:45';
+const PICKUP_STEP = 15;
+const PICKUP_LEAD = 30;
+function pickupSlots(day, nowDate, nowMin) {
+  if (new Date(day + 'T12:00:00Z').getUTCDay() === 0 || day < nowDate) return [];
+  const out = [], h = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const p = t => { const x = t.split(':').map(Number); return x[0] * 60 + x[1]; };
+  for (let t = p(PICKUP_FROM); t <= p(PICKUP_TO); t += PICKUP_STEP) if (!(day === nowDate && t < nowMin + PICKUP_LEAD)) out.push(h(t));
+  return out;
+}
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -448,7 +462,8 @@ function miejscePoKodzie(code) {
 // To, co widzi klient (bez kodów innych miejsc)
 function publicLoc(m) {
   return { name: m.name, office: m.office, profile: m.profile, gym: m.profile === 'gym', discount: PROFILES[m.profile].discount, place: m.place, times: m.times,
-    hint: m.times.length ? 'Darmowy dowóz o stałych godzinach' : m.office ? 'Dowóz na Twoje piętro o wybranej godzinie' : 'Zamawiasz rano, przywozimy, jak tylko będzie gotowe' };
+    pickup: !!PROFILES[m.profile].pickup,
+    hint: PROFILES[m.profile].pickup ? 'Odbiór w bistro, damy znać, gdy będzie gotowe' : m.times.length ? 'Darmowy dowóz o stałych godzinach' : m.office ? 'Dowóz na Twoje piętro o wybranej godzinie' : 'Zamawiasz rano, przywozimy, jak tylko będzie gotowe' };
 }
 const LOCKED = { error: 'Ten link jest nieaktywny. Zamówienia tylko przez link od nas. Zadzwoń: 728 343 338.', locked: true };
 
@@ -599,6 +614,7 @@ function placeOrder(body) {
   } else {
     const name = clean(c.name, 60);
     if (!name) return { error: 'Wpisz imię, po nim wydamy zamówienie.' };
+    if (PROFILES[loc.profile].pickup && digits < 9) return { error: 'Podaj numer telefonu, damy znać, gdy będzie gotowe.' };
     if (digits > 0 && digits < 9) return { error: 'Sprawdź numer telefonu albo zostaw puste pole.' };
     customer = { loc: loc.name, phone, floor: null, room: '', company: '', name };
     const now0 = warsawNow();
@@ -608,6 +624,11 @@ function placeOrder(body) {
       const t = /^\d{2}:\d{2}$/.test(time) ? toMin(time) : -1;
       const dayOk = /^\d{4}-\d{2}-\d{2}$/.test(day) && !isSunday(day) && day >= now0.date && day <= nextWorkday(now0.date);
       if (loc.times.indexOf(time) < 0 || !dayOk || (day === now0.date && t < now0.minutes + LEAD_MIN - 10)) return { error: 'Ta godzina dostawy jest już niedostępna. Wybierz inną.' };
+    } else if (PROFILES[loc.profile].pickup && /^\d{2}:\d{2}$/.test(String(body.time || ''))) {
+      // taxi: odbiór na konkretną godzinę (dziś lub następny dzień roboczy)
+      day = clean(body.day, 10); time = clean(body.time, 5);
+      const dayOk = /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= now0.date && day <= nextWorkday(now0.date);
+      if (!dayOk || pickupSlots(day, now0.date, now0.minutes - 10).indexOf(time) < 0) return { error: 'Ta godzina odbioru jest już niedostępna. Wybierz inną.' };
     } else {
       day = (isSunday(now0.date) || now0.minutes > toMin(OPEN_TO)) ? nextWorkday(now0.date) : now0.date;
       time = ASAP;
@@ -669,7 +690,7 @@ function placeOrder(body) {
     return t;
   }).join('\n');
   const note = clean(body.note, 300);
-  const dane = { customer, items, payment, payLabel, note, createdAt: new Date().toISOString(), discount: PROFILES[loc.profile].discount };
+  const dane = { customer, items, payment, payLabel, note, createdAt: new Date().toISOString(), discount: PROFILES[loc.profile].discount, pickup: !!PROFILES[loc.profile].pickup };
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -697,7 +718,8 @@ function orderStatus(id) {
   const row = findRowById(id);
   if (!row) return { error: 'Brak zamówienia' };
   const v = sheet(ARK_ZAM).getRange(row, 1, 1, KOLUMNY.length).getValues()[0];
-  return { code: v[C.nr - 1], status: STATUS_KEY[String(v[C.status - 1]).trim()] || 'nowe', day: cellStr(v[C.dzien - 1]), time: cellStr(v[C.godz - 1]) };
+  let d = {}; try { d = JSON.parse(v[C.dane - 1]); } catch (e) { /* ręczny wiersz */ }
+  return { code: v[C.nr - 1], status: STATUS_KEY[String(v[C.status - 1]).trim()] || 'nowe', day: cellStr(v[C.dzien - 1]), time: cellStr(v[C.godz - 1]), eta: d.eta || '' };
 }
 
 // ─── Panel kuchni (PIN z arkusza Ustawienia) ───
@@ -726,6 +748,7 @@ function panel(body) {
         total: Math.round(Number(v[C.razem - 1]) * 100) || 0,
         paymentLabel: String(v[C.plat - 1]), note: String(v[C.uwagi - 1]),
         createdAt: d.createdAt || cellStr(v[C.zlozone - 1]),
+        pickup: !!d.pickup, eta: d.eta || '',
       });
     }
     orders.sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1));
@@ -740,6 +763,12 @@ function panel(body) {
     const row = findRowById(String(body.id || ''));
     if (!row) return { error: 'Brak zamówienia' };
     sheet(ARK_ZAM).getRange(row, C.status).setValue(STATUS_TXT[body.status]);
+    // taxi: przewidywana godzina gotowości (podana przy przyjęciu)
+    if (/^\d{2}:\d{2}$/.test(String(body.eta || ''))) {
+      const cell = sheet(ARK_ZAM).getRange(row, C.dane);
+      let d = {}; try { d = JSON.parse(cell.getValue()); } catch (e) { /* pusty */ }
+      d.eta = body.eta; cell.setValue(JSON.stringify(d));
+    }
     return { ok: true };
   }
   if (op === 'brak') return { ok: true, n: writeBrak(body.items), today: warsawNow().date };
