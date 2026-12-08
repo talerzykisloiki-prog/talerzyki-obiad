@@ -104,6 +104,8 @@
     .alarm-item span { display: block; color: #EDE8DD; font-size: 1rem; margin-top: 4px; }
     .alarm-tel { display: block; margin-top: 8px; font-size: 1.7rem !important; font-weight: 800; color: #FFD400 !important; letter-spacing: .03em; }
     .alarm-act { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 12px; }
+    .alarm-mute { min-height: 50px; border-radius: 14px; border: 2px solid rgba(255,255,255,.45); color: #fff; font-weight: 700; font-size: 1.05rem; }
+    .alarm-mute[aria-pressed="true"] { background: #fff; color: #111; }
     .alarm-no { min-height: 76px; border-radius: 16px; background: #E3170A; color: #fff; font-weight: 800; font-size: 1.3rem; letter-spacing: .04em; }
     .alarm-btn { min-height: 76px; border-radius: 16px; background: #2FBF5B; color: #06140B; font-weight: 800; font-size: 1.6rem; letter-spacing: .04em; }
     .alarm-btn2 { min-height: 52px; border-radius: 14px; border: 2px solid rgba(255,255,255,.4); color: #fff; font-weight: 700; font-size: 1.05rem; }
@@ -123,6 +125,7 @@
   <div class="alarm-box">
     <div class="alarm-big" id="alarmTitle">Nowe zamówienie!</div>
     <div class="alarm-list" id="alarmList"></div>
+    <button type="button" class="alarm-mute" id="alarmMute">🔇 Wycisz dźwięk</button>
   </div>
 </div>
 <div class="smsbox" id="smsBox" hidden role="dialog" aria-label="SMS do kierowcy">
@@ -295,22 +298,27 @@ function checkAlarm(list) {
   else if (!alarmList.length) stopAlarm();
   else renderAlarm();
 }
+let muted = false;
 function raiseAlarm(fresh) {
   if (!alarmSince) alarmSince = tickN;
+  muted = false; // nowe zamówienie znowu dzwoni
   renderAlarm(); siren(); sysNotify(alarmList); keepAwake();
 }
 function renderAlarm() {
   if (!alarmList.length) return stopAlarm();
   $('#alarm').hidden = false;
+  $('#alarmMute').setAttribute('aria-pressed', muted); $('#alarmMute').textContent = muted ? '🔔 Dźwięk wyciszony, włącz z powrotem' : '🔇 Wycisz dźwięk';
   $('#alarmTitle').textContent = alarmList.length > 1 ? `Nowe zamówienia: ${alarmList.length}!` : 'Nowe zamówienie!';
   $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span>
     ${o.customer.phone ? `<span class="alarm-tel">tel. ${esc(o.customer.phone)}</span>` : ''}
     <div class="alarm-act"><button type="button" class="alarm-btn" data-al="ok" data-id="${o.id}">PRZYJMIJ</button><button type="button" class="alarm-no" data-al="no" data-id="${o.id}">ODRZUĆ</button></div></div>`).join('');
 }
 function stopAlarm() {
+  muted = false;
   alarmList = []; alarmSince = 0; $('#alarm').hidden = true;
   document.title = baseTitle; favEl.href = favOrig;
 }
+$('#alarmMute').addEventListener('click', () => { muted = !muted; renderAlarm(); });
 // Alarm: tylko Przyjmij albo Odrzuć (czas gotowości wybiera się potem na karcie zamówienia)
 $('#alarmList').addEventListener('click', e => {
   const b = e.target.closest('[data-al]'); if (!b) return;
@@ -346,8 +354,8 @@ function onTick() {
   if (tickN % 2 === 0) armState();
   if (alarmList.length) {
     const k = tickN - alarmSince;
-    if (k % 3 === 0) siren();                      // syrena co 3 s, aż ktoś kliknie
-    if (k > 0 && k % 30 === 0) sysNotify(alarmList); // powiadomienie Windows co 30 s
+    if (k % 3 === 0 && !muted) siren();                      // syrena co 3 s, aż ktoś kliknie
+    if (k > 0 && k % 30 === 0 && !muted) sysNotify(alarmList); // powiadomienie Windows co 30 s
     const on = tickN % 2 === 0;
     document.title = on ? `🔴 NOWE ZAMÓWIENIE (${alarmList.length})` : `⚠⚠⚠ ${alarmList.length} × NOWE ⚠⚠⚠`;
     favEl.href = on ? favRed : favOrig;
