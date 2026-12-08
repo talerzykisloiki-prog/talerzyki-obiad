@@ -1,4 +1,4 @@
-// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-08 13:40 (node apps-script/zbuduj.mjs).
+// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-08 14:24 (node apps-script/zbuduj.mjs).
 // Wklej CAŁOŚĆ do edytora Apps Script (Rozszerzenia → Apps Script) w miejsce kodu.
 
 // ═══════════════════════════════════════════════════════════════
@@ -375,6 +375,16 @@ const OPEN_TO = '18:30';     // ostatnia dostawa
 const LEAD_MIN = 90;         // zamówienia do 90 min przed dowozem
 const SLOT_STEP = 30;        // co ile minut sloty
 const PIETRA = 12;           // M34: 12 pięter
+// Kiedy w ogóle można złożyć zamówienie online (decyzja właściciela 08.12.2026): Pon.-Sob. 8:30-18:30.
+// Wcześniej rano menu dnia (specjały, Brak) nie jest jeszcze gotowe.
+const ORDER_FROM = '08:30';
+const ORDER_TO = '18:30';
+const ORDER_CLOSED_MSG = 'Zamówienia online przyjmujemy od poniedziałku do soboty, 8:30-18:30.';
+function orderWindowOpen(date, minutes) {
+  if (new Date(date + 'T12:00:00Z').getUTCDay() === 0) return false;
+  const p = t => { const x = t.split(':').map(Number); return x[0] * 60 + x[1]; };
+  return minutes >= p(ORDER_FROM) && minutes <= p(ORDER_TO);
+}
 // Odbiór w bistro (taxi): konkretna godzina co 15 min, najwcześniej za 30 min
 const PICKUP_FROM = '11:30';
 const PICKUP_TO = '18:45';
@@ -596,6 +606,8 @@ function doPost(e) {
 function placeOrder(body) {
   const st = state();
   if (!st.open) return { error: st.message || 'Teraz nie przyjmujemy zamówień online. Zadzwoń: 728 343 338.' };
+  const nowW = warsawNow();
+  if (!orderWindowOpen(nowW.date, nowW.minutes)) return { error: ORDER_CLOSED_MSG };
   const c = body.customer || {};
   const phone = clean(c.phone, 20).replace(/[^\d+ ]/g, '');
   const loc = miejscePoKodzie(body.m);

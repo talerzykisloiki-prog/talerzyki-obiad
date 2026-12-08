@@ -205,6 +205,8 @@ function doPost(e) {
 function placeOrder(body) {
   const st = state();
   if (!st.open) return { error: st.message || 'Teraz nie przyjmujemy zamówień online. Zadzwoń: 728 343 338.' };
+  const nowW = warsawNow();
+  if (!orderWindowOpen(nowW.date, nowW.minutes)) return { error: ORDER_CLOSED_MSG };
   const c = body.customer || {};
   const phone = clean(c.phone, 20).replace(/[^\d+ ]/g, '');
   const loc = miejscePoKodzie(body.m);

@@ -1,8 +1,8 @@
 import {
   CATEGORIES, PROFILES, profileCategories, isHidden, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
   findItem, unitPrice, halfPrice, zl, OPEN_FROM, OPEN_TO, LEAD_MIN, SLOT_STEP, PIETRA,
-  ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM, pickupSlots,
-} from './menu.js?v=21';
+  ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM, pickupSlots, orderWindowOpen, ORDER_CLOSED_MSG,
+} from './menu.js?v=22';
 import { API_URL } from './config.js?v=11';
 
 // Tajny kod miejsca z linku (?m=…). Bez niego nie da się zamówić.
@@ -86,6 +86,7 @@ const profileId = () => { const l = server.loc || {}; return l.profile || (l.gym
 const isGym = () => profileId() === 'gym';
 const isGaleria = () => profileId() === 'galeria';
 const isJoga = () => profileId() === 'joga';
+const windowOpen = () => { const n = warsawNow(); return orderWindowOpen(n.date, n.minutes); };
 const isPickup = () => !!(server.loc || {}).pickup; // taksówkarze: odbiór w bistro
 const PICKUP_ADDR = 'Kombatantów 30, Gorzów Wlkp.';
 const dodatkiList = it => (it && it.gym) ? DODATKI_ALL : DODATKI;
@@ -129,7 +130,7 @@ const THEMES = {
     formH: 'Dla kogo ten obiad?',
     formP: 'Imię lub numer boczny i telefon. Zadzwonimy albo napiszemy SMS, gdy jedzenie będzie gotowe do odbioru. Zapamiętamy to na tym telefonie.',
     note: 'Menu na odbiór',
-    foot: 'Odbiór w bistro: Kombatantów 30. Zamówienia po 18:30 i w niedzielę przygotujemy następnego dnia roboczego.',
+    foot: 'Odbiór w bistro: Kombatantów 30. Zamówienia online przyjmujemy Pon.-Sob. 8:30-18:30.',
     doneH: 'Przyjęte, <em>szerokiej drogi!</em>',
   },
 };
@@ -271,6 +272,7 @@ function openMenuRefresh() {
   $('#dayTitle').textContent = isSunday(today) ? 'Menu' : dayLabel(today, today).title;
   const cb = $('#closedBanner');
   if (!server.open) { cb.hidden = false; cb.textContent = server.message || 'W tej chwili nie przyjmujemy zamówień online. Zadzwoń: 728 343 338.'; }
+  else if (!windowOpen()) { cb.hidden = false; cb.textContent = ORDER_CLOSED_MSG + ' Menu możesz już przejrzeć.'; }
   else if (timed() ? !slotsFor(today).length : asapDay() !== today) { cb.hidden = false; cb.textContent = `Na dziś już nie zdążymy. Możesz zamówić na ${dayLabel(nextWorkday(today), today).long}.`; }
   else cb.hidden = true;
   $('#leadInfo').textContent = isPickup() ? `Odbiór w bistro: Kombatantów 30, Gorzów Wlkp. Zamów na już albo na konkretną godzinę. Damy znać SMS-em, kiedy będzie gotowe.` : (!profLoc().office && fixedTimes().length) ? `Darmowy dowóz do: ${profLoc().name}, o stałych godzinach (${fixedTimes().join(', ')}). Zamów najpóźniej 90 minut wcześniej.` : profLoc().office ? 'Zamów najpóźniej 90 minut przed dostawą. Dowozimy Pon.-Sob. 11:30-18:30.' : (isGym() ? `Dowozimy na siłownię: ${profLoc().name}. Fit menu zamówisz cały dzień, specjały dnia, dania obiadowe i desery od 12:00.` : isGaleria() ? `Dowozimy do: ${profLoc().name}. Ceny w menu są już o 10% niższe dla Was.` : `Dowozimy do: ${profLoc().name}.`);
@@ -597,6 +599,8 @@ function renderCart() {
   if (isPickup() && server.open) h += `<div class="seg" role="radiogroup"><button type="button" role="radio" data-mode="asap" aria-checked="${co.mode !== 'time'}">Jak najszybciej</button><button type="button" role="radio" data-mode="time" aria-checked="${co.mode === 'time'}">Na godzinę</button></div>`;
   if (!server.open) {
     h += `<div class="form-err">${esc(server.message || 'W tej chwili nie przyjmujemy zamówień online. Zadzwoń: 728 343 338.')}</div>`;
+  } else if (!windowOpen()) {
+    h += `<div class="form-err">${esc(ORDER_CLOSED_MSG)}</div>`;
   } else if (!timed()) {
     const d = asapDay();
     h += co.day
@@ -640,7 +644,7 @@ function renderCart() {
   h += `<p class="legal">Wysyłając zamówienie, zgadzasz się na kontakt telefoniczny lub SMS w sprawie ${isPickup() ? 'odbioru' : 'dostawy'}.</p>`;
 
   $('#sheetBody').innerHTML = h;
-  const can = server.open && co.day && co.time && cashOk();
+  const can = server.open && windowOpen() && co.day && co.time && cashOk();
   $('#sheetFoot').innerHTML = `<button class="btn btn-brass btn-wide btn-split" id="orderBtn" type="button" ${can ? '' : 'disabled'}><span>${co.payment === 'gotowka' && !cashOk() ? 'Wybierz, czy potrzebujesz reszty' : 'Zamawiam'}</span><span class="price">${zl(cartTotal())}</span></button>`;
 }
 
@@ -673,7 +677,7 @@ $('#sheetBody').addEventListener('input', e => {
     const box = e.target.closest('.cash'); box.querySelectorAll('.change, .err').forEach(x => x.remove());
     const a = cashAmount(), tot = cartTotal();
     if (typeof a === 'number') box.insertAdjacentHTML('beforeend', a >= tot ? `<div class="change">Przygotujemy resztę: ${zl(a - tot)}</div>` : `<span class="err">Kwota jest mniejsza niż ${zl(tot)}.</span>`);
-    const can = server.open && co.day && co.time && cashOk(), b = $('#orderBtn');
+    const can = server.open && windowOpen() && co.day && co.time && cashOk(), b = $('#orderBtn');
     b.disabled = !can; b.firstElementChild.textContent = cashOk() ? 'Zamawiam' : 'Wybierz, czy potrzebujesz reszty';
   }
 });
