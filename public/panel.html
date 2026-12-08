@@ -102,6 +102,9 @@
     .alarm-item { background: #1A2C24; border-radius: 14px; padding: 14px 16px; border-left: 6px solid #FFD400; }
     .alarm-item b { font-size: 1.35rem; display: block; }
     .alarm-item span { display: block; color: #EDE8DD; font-size: 1rem; margin-top: 4px; }
+    .alarm-tel { display: block; margin-top: 8px; font-size: 1.7rem !important; font-weight: 800; color: #FFD400 !important; letter-spacing: .03em; }
+    .alarm-act { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 12px; }
+    .alarm-no { min-height: 76px; border-radius: 16px; background: #E3170A; color: #fff; font-weight: 800; font-size: 1.3rem; letter-spacing: .04em; }
     .alarm-btn { min-height: 76px; border-radius: 16px; background: #2FBF5B; color: #06140B; font-weight: 800; font-size: 1.6rem; letter-spacing: .04em; }
     .alarm-btn2 { min-height: 52px; border-radius: 14px; border: 2px solid rgba(255,255,255,.4); color: #fff; font-weight: 700; font-size: 1.05rem; }
     .armbar { position: sticky; top: 0; z-index: 150; width: 100%; padding: 14px 16px; background: #D7261E; color: #fff; font-weight: 800; font-size: 1.05rem; text-align: center; animation: blink 1.2s infinite; }
@@ -120,8 +123,6 @@
   <div class="alarm-box">
     <div class="alarm-big" id="alarmTitle">Nowe zamówienie!</div>
     <div class="alarm-list" id="alarmList"></div>
-    <button type="button" class="alarm-btn" id="alarmAccept">PRZYJMIJ</button>
-    <button type="button" class="alarm-btn2" id="alarmSeen">Widzę, wyłącz alarm</button>
   </div>
 </div>
 <div class="smsbox" id="smsBox" hidden role="dialog" aria-label="SMS do kierowcy">
@@ -180,7 +181,7 @@
         </div>
         <div class="card" style="margin-top:14px">
           <b>Alarm nowego zamówienia</b>
-          <p class="hint">Nowe zamówienie: cały ekran miga na czerwono i żółto, syrena gra co 3 sekundy, karta w przeglądarce miga, a w rogu Windows wyskakuje powiadomienie, które nie znika samo. Alarm trwa, dopóki ktoś nie kliknie „Przyjmij” albo „Widzę”. Działa także, gdy panel jest w innej karcie albo okno jest zminimalizowane. Nie działa, gdy karta jest zamknięta.</p>
+          <p class="hint">Nowe zamówienie: cały ekran miga na czerwono i żółto, syrena gra co 3 sekundy, karta w przeglądarce miga, a w rogu Windows wyskakuje powiadomienie, które nie znika samo. Alarm trwa, dopóki ktoś nie kliknie „Przyjmij” albo „Odrzuć”. Działa także, gdy panel jest w innej karcie albo okno jest zminimalizowane. Nie działa, gdy karta jest zamknięta.</p>
           <div class="alarm-ok" id="alarmState"></div>
           <button class="btn btn-brass btn-wide" type="button" id="armBtn" style="margin-top:10px">Włącz alarm i powiadomienia Windows</button>
           <button class="btn btn-line btn-wide" type="button" id="testSound" style="margin-top:10px">Sprawdź alarm (próbne zamówienie)</button>
@@ -302,17 +303,22 @@ function renderAlarm() {
   if (!alarmList.length) return stopAlarm();
   $('#alarm').hidden = false;
   $('#alarmTitle').textContent = alarmList.length > 1 ? `Nowe zamówienia: ${alarmList.length}!` : 'Nowe zamówienie!';
-  $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span>${o.pickup ? pickupRow(o) : ''}</div>`).join('');
+  $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span>
+    ${o.customer.phone ? `<span class="alarm-tel">tel. ${esc(o.customer.phone)}</span>` : ''}
+    <div class="alarm-act"><button type="button" class="alarm-btn" data-al="ok" data-id="${o.id}">PRZYJMIJ</button><button type="button" class="alarm-no" data-al="no" data-id="${o.id}">ODRZUĆ</button></div></div>`).join('');
 }
 function stopAlarm() {
   alarmList = []; alarmSince = 0; $('#alarm').hidden = true;
   document.title = baseTitle; favEl.href = favOrig;
 }
-function ackAll() { for (const o of alarmList) if (!o.test) acked.add(o.id); saveAcked(); stopAlarm(); }
-$('#alarmSeen').addEventListener('click', ackAll);
-$('#alarmAccept').addEventListener('click', () => {
-  const list = alarmList.filter(o => !o.test); ackAll();
-  for (const o of list) setStatus(o.id, 'przyjete', o);
+// Alarm: tylko Przyjmij albo Odrzuć (czas gotowości wybiera się potem na karcie zamówienia)
+$('#alarmList').addEventListener('click', e => {
+  const b = e.target.closest('[data-al]'); if (!b) return;
+  const o = alarmList.find(x => x.id === b.dataset.id); if (!o) return;
+  if (b.dataset.al === 'no' && !o.test && !confirm(`Odrzucić zamówienie #${o.code}? Zostanie anulowane.`)) return;
+  if (!o.test) { acked.add(o.id); saveAcked(); }
+  alarmList = alarmList.filter(x => x.id !== o.id); renderAlarm();
+  if (!o.test) setStatus(o.id, b.dataset.al === 'ok' ? 'przyjete' : 'anulowane', o);
   $('[data-tab="orders"]').click();
 });
 
@@ -386,12 +392,14 @@ function smsText(o, kind) {
 // Wiersz z przyciskami: przy „nowe” wybór czasu, potem SMS-y
 function pickupRow(o) {
   if (!o.pickup || o.status === 'anulowane' || o.status === 'dostarczone') return '';
-  if (o.status === 'nowe') {
+  if (o.status === 'nowe') return '';
+  if (o.status === 'przyjete' && !o.eta) {
     let btns;
-    if (hasTime(o)) btns = `<button data-pk="accept" data-id="${o.id}" data-eta="${esc(o.time)}">Przyjmij na ${esc(o.time)}</button>`;
-    else if (o.day !== today()) btns = `<button data-pk="accept" data-id="${o.id}" data-eta="">Przyjmij</button>`;
+    if (hasTime(o)) btns = `<button data-pk="accept" data-id="${o.id}" data-eta="${esc(o.time)}">Na ${esc(o.time)}: wyślij SMS</button>`;
+    else if (o.day !== today()) btns = `<button data-pk="accept" data-id="${o.id}" data-eta="">Wyślij SMS: przyjęte</button>`;
     else btns = ETA_MIN.map(m => `<button data-pk="accept" data-id="${o.id}" data-eta="+${m}">${m} min</button>`).join('');
-    return `<div class="pk-row"><b>${hasTime(o) || o.day !== today() ? 'Przyjmij i wyślij SMS' : 'Przyjmij: gotowe za ile? (wyśle SMS z godziną)'}</b><div class="pk-btns">${btns}</div></div>`;
+    return `<div class="pk-row"><b>${hasTime(o) || o.day !== today() ? 'Potwierdź kierowcy SMS-em' : 'Gotowe za ile? (wyśle kierowcy SMS z godziną)'}</b><div class="pk-btns">${btns}</div>
+      <div class="pk-btns"><button class="ready" data-pk="ready" data-id="${o.id}">GOTOWE + SMS</button></div></div>`;
   }
   return `<div class="pk-row"><b>Kierowca: ${esc(o.customer.name)}${o.customer.phone ? ' · ' + esc(o.customer.phone) : ''}</b><div class="pk-btns">
     <button class="ready" data-pk="ready" data-id="${o.id}">GOTOWE + SMS</button>
@@ -429,7 +437,6 @@ function onPk(e) {
   else openSms(o, k === 'sms2' ? 'gotowe' : 'przyjete');
   return true;
 }
-$('#alarmList').addEventListener('click', onPk);
 let orders = [];
 const floorTxt = f => f === 0 ? 'Parter' : `Piętro ${f}`;
 let locF = 'all';
