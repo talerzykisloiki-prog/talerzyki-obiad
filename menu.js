@@ -304,6 +304,7 @@ export const PROFILES = {
   gym: { discount: 0, specials: true },   // specjały i dania obiadowe dopiero od GYM_EXTRA_FROM
   galeria: { discount: 10, specials: true },
   joga: { discount: 0, specials: false },
+  taxi: { discount: 0, specials: true, pickup: true }, // taksówkarze: odbiór w lokalu, telefon obowiązkowy
 };
 // Które kategorie widzi dane miejsce (napoje wszędzie na końcu)
 export function profileCategories(profile, hidden) {
@@ -346,6 +347,7 @@ export function profileFromType(typ) {
   if (/si[łl]ow|gym/i.test(typ)) return 'gym';
   if (/galer/i.test(typ)) return 'galeria';
   if (/jog/i.test(typ)) return 'joga';
+  if (/tax|taks/i.test(typ)) return 'taxi';
   return 'standard';
 }
 
@@ -370,3 +372,15 @@ export const OPEN_TO = '18:30';     // ostatnia dostawa
 export const LEAD_MIN = 90;         // zamówienia do 90 min przed dowozem
 export const SLOT_STEP = 30;        // co ile minut sloty
 export const PIETRA = 12;           // M34: 12 pięter
+// Odbiór w bistro (taxi): konkretna godzina co 15 min, najwcześniej za 30 min
+export const PICKUP_FROM = '11:30';
+export const PICKUP_TO = '18:45';
+export const PICKUP_STEP = 15;
+export const PICKUP_LEAD = 30;
+export function pickupSlots(day, nowDate, nowMin) {
+  if (new Date(day + 'T12:00:00Z').getUTCDay() === 0 || day < nowDate) return [];
+  const out = [], h = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const p = t => { const x = t.split(':').map(Number); return x[0] * 60 + x[1]; };
+  for (let t = p(PICKUP_FROM); t <= p(PICKUP_TO); t += PICKUP_STEP) if (!(day === nowDate && t < nowMin + PICKUP_LEAD)) out.push(h(t));
+  return out;
+}

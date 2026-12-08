@@ -574,3 +574,14 @@ body.joga .half-promo .hp-badge { background: linear-gradient(135deg, #F0D9B8, #
 body.joga .half-promo .hp-ex { color: #EDE3D4; }
 body.joga .dish-price { color: var(--brass-hi); }
 body.joga .studio-logo { display: block; width: 72px; height: 72px; margin: 0 0 14px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(217,181,138,.45), 0 6px 22px rgba(0,0,0,.35); }
+
+/* ═══ Tryb taxi (body.taxi): czerń + żółć taksówki, odbiór w bistro ═══ */
+body.taxi { --bg:#111111; --bg-deep:#0A0A0A; --surface:#1C1C1A; --surface-2:#262622; --brass:#FFC81E; --brass-hi:#FFD95C; --brass-bg:rgba(255,200,30,.12); --line:rgba(255,236,170,.15); --line-2:rgba(255,236,170,.28); }
+body.taxi .hero-title em, body.taxi .done-hero h1 em { font-style: normal; color: var(--brass); }
+body.taxi .btn-brass { color: #111; font-weight: 700; }
+body.taxi .start-hero { background-image: repeating-linear-gradient(90deg, #FFC81E 0 18px, #111 18px 36px); background-size: 100% 6px; background-repeat: no-repeat; background-position: 0 100%; }
+.ready-box { margin: 0 var(--pad) 14px; padding: 22px 18px; border-radius: var(--r); background: #FFC81E; color: #111; text-align: center; display: grid; gap: 6px; animation: readyPulse 1s ease-in-out infinite; }
+.ready-box[hidden] { display: none; }
+.ready-box b { font-size: 2.2rem; font-weight: 800; letter-spacing: .04em; }
+.ready-box span { font-size: 1.05rem; font-weight: 600; }
+@keyframes readyPulse { 50% { transform: scale(1.03); box-shadow: 0 0 0 6px rgba(255,200,30,.35); } }

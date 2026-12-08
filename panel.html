@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,300;1,9..144,400&display=swap" rel="stylesheet" />
   <link href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="app.css?v=16" />
+  <link rel="stylesheet" href="app.css?v=17" />
   <style>
     .app { max-width: 760px; }
     .p-pad { padding: 0 var(--pad) calc(40px + var(--safe-b)); }
@@ -66,6 +66,23 @@
     .locf button { font-size: .8rem; min-height: 38px; }
     .o-loc { display: flex; align-items: center; gap: 6px; margin: -2px 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: .8rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--brass-hi); }
     .o-loc svg { width: 15px; height: 15px; fill: var(--brass); flex-shrink: 0; }
+    .o-pick { margin-left: auto; padding: .15rem .5rem; border-radius: 6px; background: #FFC81E; color: #111; letter-spacing: .05em; }
+    .o-sms { display: inline-flex; margin: 10px 0 0 14px; padding: .35rem .8rem; border-radius: 999px; background: #FFC81E; color: #111; font-weight: 700; font-size: .9rem; }
+    .o-eta { display: inline-block; margin-top: 6px; padding: .2rem .55rem; border-radius: 6px; background: #FFC81E; color: #111; font-weight: 800; font-size: .85rem; }
+    .pk-row { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(255,200,30,.1); border: 1px solid rgba(255,200,30,.45); display: grid; gap: 8px; }
+    .pk-row > b { font-size: .85rem; color: #FFD95C; }
+    .pk-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pk-btns button { min-height: 44px; min-width: 56px; padding: 0 12px; border-radius: 10px; background: #FFC81E; color: #111; font-weight: 800; font-size: .95rem; }
+    .pk-btns button.line { background: transparent; color: #FFD95C; border: 1px solid rgba(255,200,30,.6); }
+    .pk-btns button.ready { background: #2FBF5B; color: #06140B; }
+    .alarm-item .pk-row { margin-top: 10px; }
+    .smsbox { position: fixed; inset: 0; z-index: 320; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.7); }
+    .smsbox[hidden] { display: none; }
+    .smsbox-in { width: 100%; max-width: 520px; background: var(--surface); border: 2px solid #FFC81E; border-radius: 18px; padding: 20px; display: grid; gap: 12px; }
+    .smsbox-in h3 { font-size: 1.2rem; }
+    .sms-to { font-size: 1.6rem; font-weight: 800; color: #FFD95C; letter-spacing: .03em; }
+    .smsbox-in textarea { min-height: 110px; font-size: 1rem; }
+    .sms-act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .o-pay { margin-top: 8px; font-size: .92rem; font-weight: 600; color: var(--text); }
     .o-pay.o-pay-cash { color: var(--ok); }
     .o-day { display: block; margin-top: 6px; font-family: var(--sans); font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--bg-deep); background: #8FB4E0; padding: .2rem .5rem; border-radius: 6px; width: max-content; }
@@ -105,6 +122,16 @@
     <div class="alarm-list" id="alarmList"></div>
     <button type="button" class="alarm-btn" id="alarmAccept">PRZYJMIJ</button>
     <button type="button" class="alarm-btn2" id="alarmSeen">Widzę, wyłącz alarm</button>
+  </div>
+</div>
+<div class="smsbox" id="smsBox" hidden role="dialog" aria-label="SMS do kierowcy">
+  <div class="smsbox-in">
+    <h3 id="smsTitle">SMS do kierowcy</h3>
+    <div class="sms-to" id="smsTo"></div>
+    <textarea class="input" id="smsText" aria-label="Treść SMS"></textarea>
+    <p class="hint" style="margin:0" id="smsHint">Tekst jest już skopiowany. Wklej go w SMS na telefonie bistro albo kliknij „Otwórz SMS”.</p>
+    <div class="sms-act"><a class="btn btn-brass" id="smsOpen" href="#">Otwórz SMS</a><button type="button" class="btn btn-line" id="smsCopy">Kopiuj tekst</button></div>
+    <button type="button" class="btn btn-line btn-wide" id="smsClose">Zamknij</button>
   </div>
 </div>
 <button type="button" class="armbar" id="armbar" hidden>Alarm jest WYŁĄCZONY. Kliknij tutaj, żeby go włączyć</button>
@@ -167,7 +194,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
-import { zl, SPECIAL_GROUPS } from './menu.js?v=20';
+import { zl, SPECIAL_GROUPS } from './menu.js?v=21';
 import { API_URL } from './config.js?v=11';
 let LOCS = []; // nazwy miejsc z arkusza „Miejsca”
 const $ = s => document.querySelector(s);
@@ -275,7 +302,7 @@ function renderAlarm() {
   if (!alarmList.length) return stopAlarm();
   $('#alarm').hidden = false;
   $('#alarmTitle').textContent = alarmList.length > 1 ? `Nowe zamówienia: ${alarmList.length}!` : 'Nowe zamówienie!';
-  $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span></div>`).join('');
+  $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span>${o.pickup ? pickupRow(o) : ''}</div>`).join('');
 }
 function stopAlarm() {
   alarmList = []; alarmSince = 0; $('#alarm').hidden = true;
@@ -342,6 +369,67 @@ document.querySelector('.tabs').addEventListener('click', e => {
 
 // ─── Zamówienia ───
 const STATUSY = [['nowe', 'Nowe'], ['przyjete', 'Przyjęte'], ['w-drodze', 'W drodze'], ['dostarczone', 'Dostar­czone']];
+// Odbiór w bistro (taksówkarze): te same statusy, inne nazwy
+const STATUSY_ODBIOR = [['nowe', 'Nowe'], ['przyjete', 'Przyjęte'], ['w-drodze', 'Gotowe'], ['dostarczone', 'Odebrane']];
+const tel9 = t => String(t || '').replace(/\D/g, '').slice(-9);
+// ─── Taxi: przyjęcie z czasem + dwa gotowe SMS-y ───
+const ETA_MIN = [10, 15, 20, 30, 45, 60];
+function warsawMin() { const p = {}; for (const x of new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())) p[x.type] = x.value; return +p.hour * 60 + +p.minute; }
+const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const etaIn = min => { const m = warsawMin() + min; return hm(Math.ceil(m / 5) * 5); }; // zaokrąglenie do 5 min w górę
+const hasTime = o => /^\d{2}:\d{2}$/.test(o.time);
+function smsText(o, kind) {
+  if (kind === 'gotowe') return `Talerzyki i Słoiki: zamówienie #${o.code} jest gotowe do odbioru, Kombatantów 30. Zapraszamy!`;
+  if (o.eta) return `Talerzyki i Słoiki: przyjęliśmy zamówienie #${o.code}. Będzie gotowe do odbioru ${hasTime(o) && o.eta === o.time ? 'na' : 'ok.'} ${o.eta}${o.day !== today() ? ' (' + dayTag(o.day).replace(/^na /, '') + ')' : ''}, Kombatantów 30.`;
+  return `Talerzyki i Słoiki: przyjęliśmy zamówienie #${o.code}${o.day !== today() ? ' ' + dayTag(o.day) : ''}. Napiszemy, gdy będzie gotowe. Kombatantów 30.`;
+}
+// Wiersz z przyciskami: przy „nowe” wybór czasu, potem SMS-y
+function pickupRow(o) {
+  if (!o.pickup || o.status === 'anulowane' || o.status === 'dostarczone') return '';
+  if (o.status === 'nowe') {
+    let btns;
+    if (hasTime(o)) btns = `<button data-pk="accept" data-id="${o.id}" data-eta="${esc(o.time)}">Przyjmij na ${esc(o.time)}</button>`;
+    else if (o.day !== today()) btns = `<button data-pk="accept" data-id="${o.id}" data-eta="">Przyjmij</button>`;
+    else btns = ETA_MIN.map(m => `<button data-pk="accept" data-id="${o.id}" data-eta="+${m}">${m} min</button>`).join('');
+    return `<div class="pk-row"><b>${hasTime(o) || o.day !== today() ? 'Przyjmij i wyślij SMS' : 'Przyjmij: gotowe za ile? (wyśle SMS z godziną)'}</b><div class="pk-btns">${btns}</div></div>`;
+  }
+  return `<div class="pk-row"><b>Kierowca: ${esc(o.customer.name)}${o.customer.phone ? ' · ' + esc(o.customer.phone) : ''}</b><div class="pk-btns">
+    <button class="ready" data-pk="ready" data-id="${o.id}">GOTOWE + SMS</button>
+    <button class="line" data-pk="sms1" data-id="${o.id}">SMS: przyjęte</button>
+    ${o.status === 'w-drodze' ? `<button class="line" data-pk="sms2" data-id="${o.id}">SMS: gotowe (jeszcze raz)</button>` : ''}</div></div>`;
+}
+let smsNow = null;
+function openSms(o, kind) {
+  smsNow = o;
+  $('#smsTitle').textContent = kind === 'gotowe' ? 'SMS: zamówienie gotowe' : 'SMS: zamówienie przyjęte';
+  $('#smsTo').textContent = o.customer.phone ? o.customer.phone : 'brak numeru, zadzwoń lub poczekaj na kierowcę';
+  $('#smsText').value = smsText(o, kind);
+  updSms(); copySms();
+  $('#smsBox').hidden = false;
+}
+function updSms() { $('#smsOpen').href = `sms:+48${tel9(smsNow && smsNow.customer.phone)}?body=${encodeURIComponent($('#smsText').value)}`; }
+async function copySms() { try { await navigator.clipboard.writeText($('#smsText').value); $('#smsHint').textContent = 'Tekst jest skopiowany. Wklej go w SMS na telefonie bistro albo kliknij „Otwórz SMS”.'; } catch { $('#smsHint').textContent = 'Zaznacz tekst i skopiuj go, albo kliknij „Otwórz SMS”.'; } }
+$('#smsText').addEventListener('input', updSms);
+$('#smsCopy').addEventListener('click', () => { copySms(); toast('Skopiowano'); });
+$('#smsClose').addEventListener('click', () => { $('#smsBox').hidden = true; });
+function acceptPickup(o, etaRaw) {
+  const eta = etaRaw && etaRaw[0] === '+' ? etaIn(+etaRaw.slice(1)) : etaRaw;
+  acked.add(o.id); saveAcked(); alarmList = alarmList.filter(a => a.id !== o.id); renderAlarm();
+  o.eta = eta || '';
+  setStatus(o.id, 'przyjete', o, eta);
+  openSms(o, 'przyjete');
+}
+function readyPickup(o) { setStatus(o.id, 'w-drodze', o); openSms(o, 'gotowe'); }
+function onPk(e) {
+  const b = e.target.closest('[data-pk]'); if (!b) return false;
+  const o = orders.find(x => x.id === b.dataset.id) || alarmList.find(x => x.id === b.dataset.id); if (!o) return true;
+  const k = b.dataset.pk;
+  if (k === 'accept') acceptPickup(o, b.dataset.eta);
+  else if (k === 'ready') readyPickup(o);
+  else openSms(o, k === 'sms2' ? 'gotowe' : 'przyjete');
+  return true;
+}
+$('#alarmList').addEventListener('click', onPk);
 let orders = [];
 const floorTxt = f => f === 0 ? 'Parter' : `Piętro ${f}`;
 let locF = 'all';
@@ -374,21 +462,23 @@ function renderList(orders) {
   if (!orders.length) { $('#orders').innerHTML = '<p class="empty">Brak zamówień na ten dzień.</p>'; return; }
   const sorted = [...orders].sort((a, b) => (a.day > b.day) - (a.day < b.day) || (a.status === 'dostarczone' || a.status === 'anulowane') - (b.status === 'dostarczone' || b.status === 'anulowane') || (isAsap(b) - isAsap(a)) || a.time.localeCompare(b.time) || (a.createdAt > b.createdAt ? 1 : -1));
   $('#orders').innerHTML = sorted.map(o => `<article class="order s-${o.status}">
-    <div class="o-loc"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>${esc(o.locName)}</div>
+    <div class="o-loc"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>${esc(o.locName)}${o.pickup ? '<span class="o-pick">ODBIÓR W BISTRO</span>' : ''}</div>
     <div class="o-top">
       <div class="o-when ${isAsap(o) ? 'o-asap' : ''}">${isAsap(o) ? 'Od razu' : esc(o.time)}${o.day !== today() ? `<span class="o-day">${dayTag(o.day)}</span>` : ''}<small>#${esc(o.code)} · złożone ${new Date(o.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</small></div>
       <div class="o-where">${o.customer.floor === null
         ? `<b>${esc(o.customer.name || '(bez imienia)')}</b>`
         : `<b>${floorTxt(o.customer.floor)} · pok. ${esc(o.customer.room)}</b><span>${esc([o.customer.company, o.customer.name].filter(Boolean).join(' · '))}</span>`}</div>
     </div>
-    ${o.customer.phone ? `<a class="o-tel" href="tel:+48${esc(o.customer.phone.replace(/\D/g, '').slice(-9))}"><svg><use href="#i-phone"/></svg>${esc(o.customer.phone)}</a>` : ''}
+    ${o.customer.phone ? `<a class="o-tel" href="tel:+48${esc(tel9(o.customer.phone))}"><svg><use href="#i-phone"/></svg>${esc(o.customer.phone)}</a>` : ''}
+    ${o.pickup && o.eta && o.status !== 'anulowane' ? `<span class="o-eta">Gotowe ok. ${esc(o.eta)}</span>` : ''}
+    ${pickupRow(o)}
     <ul class="o-items">${o.items.map(l => `<li><b>${l.qty}× ${esc(l.name)}</b>${l.variant ? ` · ${esc(l.variant)}` : ''}${l.half ? ' <span class="half">½ porcji</span>' : ''}
       ${(l.dodatki?.length || l.surowki?.length) ? `<div>${esc([...(l.dodatki || []), ...(l.surowki || [])].join(' · '))}</div>` : (l.dodatki ? '<div>bez dodatku</div>' : '')}
       ${l.extras?.length ? `<div>+ ${esc(l.extras.join(', '))}</div>` : ''}${l.note ? `<div>„${esc(l.note)}”</div>` : ''}</li>`).join('')}</ul>
     ${o.note ? `<div class="o-note">${esc(o.note)}</div>` : ''}
     <div class="o-pay ${/reszta|odliczona/.test(o.paymentLabel) ? 'o-pay-cash' : ''}">${esc(o.paymentLabel.replace(/\s[\u2013\u2014-]\s/, ': '))}</div>
     <div class="o-foot"><span class="o-total">Razem ${zl(o.total)}</span>${o.status !== 'anulowane' ? `<button class="o-cancel" data-cancel="${o.id}">Anuluj</button>` : '<span class="o-cancel">Anulowane</span>'}</div>
-    ${o.status !== 'anulowane' ? `<div class="o-status">${STATUSY.map(([k, n]) => `<button data-id="${o.id}" data-s="${k}" aria-pressed="${o.status === k}">${n}</button>`).join('')}</div>` : ''}
+    ${o.status !== 'anulowane' ? `<div class="o-status">${(o.pickup ? STATUSY_ODBIOR : STATUSY).map(([k, n]) => `<button data-id="${o.id}" data-s="${k}" aria-pressed="${o.status === k}">${n}</button>`).join('')}</div>` : ''}
   </article>`).join('');
 }
 function nextWorkday(d) { const x = new Date(d + 'T12:00:00Z'); do { x.setUTCDate(x.getUTCDate() + 1); } while (x.getUTCDay() === 0); return x.toISOString().slice(0, 10); }
@@ -415,17 +505,18 @@ async function load(silent) {
 }
 $('#day').addEventListener('change', () => { $('#ordersTitle').textContent = $('#day').value === today() ? 'Dziś i następny dzień' : $('#day').value; load(); });
 $('#orders').addEventListener('click', async e => {
+  if (onPk(e)) return;
   const b = e.target.closest('[data-s],[data-cancel]'); if (!b) return;
   const id = b.dataset.id || b.dataset.cancel, status = b.dataset.s || 'anulowane';
   if (status === 'anulowane' && !confirm('Anulować to zamówienie?')) return;
   if (status !== 'nowe') { acked.add(id); saveAcked(); alarmList = alarmList.filter(a => a.id !== id); renderAlarm(); }
   setStatus(id, status);
 });
-async function setStatus(id, status, fallback) {
+async function setStatus(id, status, fallback, eta) {
   const o = orders.find(x => x.id === id) || fallback; if (!o) return; const prev = o.status; o.status = status;
   pending[id] = status; // pamiętamy zmianę, dopóki Google jej nie potwierdzi
   render();
-  try { await api('status', { id, day: o.day, status }); }
+  try { await api('status', { id, day: o.day, status, ...(eta ? { eta } : {}) }); }
   catch { delete pending[id]; o.status = prev; render(); toast('Nie zapisano, spróbuj ponownie'); }
 }
 

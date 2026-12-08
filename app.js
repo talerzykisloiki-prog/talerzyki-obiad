@@ -1,8 +1,8 @@
 import {
   CATEGORIES, PROFILES, profileCategories, isHidden, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
   findItem, unitPrice, halfPrice, zl, OPEN_FROM, OPEN_TO, LEAD_MIN, SLOT_STEP, PIETRA,
-  ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM,
-} from './menu.js?v=20';
+  ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM, pickupSlots,
+} from './menu.js?v=21';
 import { API_URL } from './config.js?v=11';
 
 // Tajny kod miejsca z linku (?m=…). Bez niego nie da się zamówić.
@@ -54,6 +54,7 @@ function dayLabel(d, today) {
 function slotsFor(day) {
   const now = warsawNow();
   if (isSunday(day)) return [];
+  if (isPickup()) return pickupSlots(day, now.date, now.minutes);
   const out = [];
   const ft = fixedTimes();
   if (!(server.loc || {}).office && ft.length) {
@@ -85,9 +86,11 @@ const profileId = () => { const l = server.loc || {}; return l.profile || (l.gym
 const isGym = () => profileId() === 'gym';
 const isGaleria = () => profileId() === 'galeria';
 const isJoga = () => profileId() === 'joga';
+const isPickup = () => !!(server.loc || {}).pickup; // taksówkarze: odbiór w bistro
+const PICKUP_ADDR = 'Kombatantów 30, Gorzów Wlkp.';
 const dodatkiList = it => (it && it.gym) ? DODATKI_ALL : DODATKI;
 const fixedTimes = () => (server.loc || {}).times || [];
-const timed = () => !!(server.loc || {}).office || fixedTimes().length > 0;
+const timed = () => !!(server.loc || {}).office || fixedTimes().length > 0 || (isPickup() && co.mode === 'time');
 const THEMES = {
   gym: {
     eyebrow: 'Fit obiady z dowozem · Gorzów Wlkp.',
@@ -119,11 +122,21 @@ const THEMES = {
     foot: 'Fit menu ma policzone makro (wartości szacunkowe). Masz alergię? Zapytaj nas przed zamówieniem.',
     doneH: 'Dziękujemy, <em>namaste!</em>',
   },
+  taxi: {
+    eyebrow: 'Dla taksówkarzy · Gorzów Wlkp.',
+    title: 'Zamów z&nbsp;postoju, <em>odbierz gorące</em>',
+    perks: ['Odbiór: Kombatantów 30', 'Dodatki w cenie', 'Płacisz przy odbiorze', 'Damy znać, gdy gotowe'],
+    formH: 'Dla kogo ten obiad?',
+    formP: 'Imię lub numer boczny i telefon. Zadzwonimy albo napiszemy SMS, gdy jedzenie będzie gotowe do odbioru. Zapamiętamy to na tym telefonie.',
+    note: 'Menu na odbiór',
+    foot: 'Odbiór w bistro: Kombatantów 30. Zamówienia po 18:30 i w niedzielę przygotujemy następnego dnia roboczego.',
+    doneH: 'Przyjęte, <em>szerokiej drogi!</em>',
+  },
 };
 function applyTheme() {
   const id = profileId();
   setDiscount((server.loc || {}).discount | 0);
-  for (const k of ['gym', 'galeria', 'joga']) document.body.classList.toggle(k, id === k);
+  for (const k of ['gym', 'galeria', 'joga', 'taxi']) document.body.classList.toggle(k, id === k);
   const hero = document.querySelector('.hero-photo img');
   if (hero && (id === 'gym' || id === 'joga')) { hero.src = 'img/salatka-kurczak.webp'; hero.alt = 'Sałatka z grillowanym kurczakiem'; hero.style.objectPosition = '50% 50%'; }
   const logo = $('#studioLogo');
@@ -188,8 +201,9 @@ function applyLoc() {
   applyTheme();
   const office = isOffice();
   $('#officeFields').hidden = !office;
-  $('#lName').innerHTML = office ? 'Imię <small>(opcj.)</small>' : isGaleria() ? 'Imię i sklep <small>(po tym Cię znajdziemy)</small>' : 'Imię <small>(po nim wydamy zamówienie)</small>';
-  $('#lPhone').innerHTML = office ? 'Numer telefonu' : 'Numer telefonu <small>(opcj.)</small>';
+  $('#lName').innerHTML = office ? 'Imię <small>(opcj.)</small>' : isPickup() ? 'Imię lub numer boczny <small>(po tym wydamy)</small>' : isGaleria() ? 'Imię i sklep <small>(po tym Cię znajdziemy)</small>' : 'Imię <small>(po nim wydamy zamówienie)</small>';
+  $('#lPhone').innerHTML = office ? 'Numer telefonu' : isPickup() ? 'Numer telefonu <small>(damy znać, gdy gotowe)</small>' : 'Numer telefonu <small>(opcj.)</small>';
+  $('#fName').placeholder = isPickup() ? 'np. Marek, taxi 214' : 'np. Ania';
   for (const id of ['#eName', '#ePhone', '#eFloor', '#eRoom']) $(id).hidden = true;
 }
 $('#floors').addEventListener('click', e => {
@@ -217,7 +231,7 @@ $('#startForm').addEventListener('submit', e => {
   const name = $('#fName').value.trim();
   let ok = true;
   const bad = (el, err, cond) => { el && el.classList.toggle('bad', cond); $(err).hidden = !cond; if (cond) ok = false; };
-  $('#ePhone').textContent = office ? 'Podaj numer, żebyśmy mogli zadzwonić przy dostawie.' : 'Sprawdź numer albo zostaw puste pole.';
+  $('#ePhone').textContent = office ? 'Podaj numer, żebyśmy mogli zadzwonić przy dostawie.' : isPickup() ? 'Podaj numer, damy znać, gdy będzie gotowe.' : 'Sprawdź numer albo zostaw puste pole.';
   if (office) {
     bad($('#fPhone'), '#ePhone', phone.length !== 9);
     bad(null, '#eFloor', floorSel === null);
@@ -225,7 +239,7 @@ $('#startForm').addEventListener('submit', e => {
     bad($('#fName'), '#eName', false);
   } else {
     bad($('#fName'), '#eName', !name);
-    bad($('#fPhone'), '#ePhone', phone.length > 0 && phone.length !== 9);
+    bad($('#fPhone'), '#ePhone', isPickup() ? phone.length !== 9 : (phone.length > 0 && phone.length !== 9));
   }
   if (!ok) { const f = document.querySelector('.err:not([hidden])'); f && f.parentElement.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   profil = office
@@ -236,7 +250,7 @@ $('#startForm').addEventListener('submit', e => {
 });
 function profilOk(p) {
   if (!p || !server.loc || p.kod !== KOD) return false;
-  return server.loc.office ? !!(p.phone && p.room && Number.isInteger(p.floor)) : !!p.name;
+  return server.loc.office ? !!(p.phone && p.room && Number.isInteger(p.floor)) : !!p.name && (!server.loc.pickup || !!p.phone);
 }
 function showLock() {
   store.del(K_KOD); store.del(K_SERWER);
@@ -259,7 +273,7 @@ function openMenuRefresh() {
   if (!server.open) { cb.hidden = false; cb.textContent = server.message || 'W tej chwili nie przyjmujemy zamówień online. Zadzwoń: 728 343 338.'; }
   else if (timed() ? !slotsFor(today).length : asapDay() !== today) { cb.hidden = false; cb.textContent = `Na dziś już nie zdążymy. Możesz zamówić na ${dayLabel(nextWorkday(today), today).long}.`; }
   else cb.hidden = true;
-  $('#leadInfo').textContent = (!profLoc().office && fixedTimes().length) ? `Darmowy dowóz do: ${profLoc().name}, o stałych godzinach (${fixedTimes().join(', ')}). Zamów najpóźniej 90 minut wcześniej.` : profLoc().office ? 'Zamów najpóźniej 90 minut przed dostawą. Dowozimy Pon.-Sob. 11:30-18:30.' : (isGym() ? `Dowozimy na siłownię: ${profLoc().name}. Fit menu zamówisz cały dzień, specjały dnia, dania obiadowe i desery od 12:00.` : isGaleria() ? `Dowozimy do: ${profLoc().name}. Ceny w menu są już o 10% niższe dla Was.` : `Dowozimy do: ${profLoc().name}.`);
+  $('#leadInfo').textContent = isPickup() ? `Odbiór w bistro: Kombatantów 30, Gorzów Wlkp. Zamów na już albo na konkretną godzinę. Damy znać SMS-em, kiedy będzie gotowe.` : (!profLoc().office && fixedTimes().length) ? `Darmowy dowóz do: ${profLoc().name}, o stałych godzinach (${fixedTimes().join(', ')}). Zamów najpóźniej 90 minut wcześniej.` : profLoc().office ? 'Zamów najpóźniej 90 minut przed dostawą. Dowozimy Pon.-Sob. 11:30-18:30.' : (isGym() ? `Dowozimy na siłownię: ${profLoc().name}. Fit menu zamówisz cały dzień, specjały dnia, dania obiadowe i desery od 12:00.` : isGaleria() ? `Dowozimy do: ${profLoc().name}. Ceny w menu są już o 10% niższe dla Was.` : `Dowozimy do: ${profLoc().name}.`);
   renderHalfPromo();
   renderMenu();
   updateCartbar();
@@ -523,7 +537,7 @@ function lineOpts(l, it) {
   return o.join(' · ');
 }
 
-let co = { day: null, time: null, payment: store.get('tis_platnosc', 'gotowka'), cash: null, cashOther: '', note: '', err: '' };
+let co = { mode: 'asap', day: null, time: null, payment: store.get('tis_platnosc', 'gotowka'), cash: null, cashOther: '', note: '', err: '' };
 const NOMINALY = [50, 100, 200];
 // Kwota, z której klient płaci gotówką (w groszach) albo 'exact' / null
 function cashAmount() {
@@ -570,20 +584,23 @@ function renderCart() {
 
   // Dostawa
   const L = profLoc();
-  h += `<div class="sec"><div class="sec-head"><b>Dostawa</b><button class="link" type="button" data-act="edit-profile">Zmień</button></div>` + (L.office
+  h += `<div class="sec"><div class="sec-head"><b>${isPickup() ? 'Odbiór w bistro' : 'Dostawa'}</b><button class="link" type="button" data-act="edit-profile">Zmień</button></div>` + (isPickup()
+    ? `<div class="addr"><svg><use href="#i-pin"/></svg><div><b>${esc(PICKUP_ADDR)}</b>Dla: ${esc(profil.name)} · tel. ${esc(fmtPhone(profil.phone || ''))}</div></div></div>`
+    : L.office
     ? `<div class="addr"><svg><use href="#i-building"/></svg><div><b>M34 · ${floorTxt(profil.floor)} · pokój ${esc(profil.room)}</b>${esc([profil.company, profil.name].filter(Boolean).join(' · '))}${profil.company || profil.name ? '<br>' : ''}tel. ${esc(fmtPhone(profil.phone))}</div></div></div>`
     : `<div class="addr"><svg><use href="#i-${L.icon}"/></svg><div><b>${esc(L.name)}</b>Dla: ${esc(profil.name)}${profil.phone ? ' · tel. ' + esc(fmtPhone(profil.phone)) : ''}</div></div></div>`);
 
   // Termin
   ensureSlot();
   const days = availableDays();
-  h += `<div class="sec"><div class="sec-head"><b>${timed() ? 'Na kiedy?' : 'Kiedy dowieziemy?'}</b></div>`;
+  h += `<div class="sec"><div class="sec-head"><b>${isPickup() ? 'Kiedy odbierzesz?' : timed() ? 'Na kiedy?' : 'Kiedy dowieziemy?'}</b></div>`;
+  if (isPickup() && server.open) h += `<div class="seg" role="radiogroup"><button type="button" role="radio" data-mode="asap" aria-checked="${co.mode !== 'time'}">Jak najszybciej</button><button type="button" role="radio" data-mode="time" aria-checked="${co.mode === 'time'}">Na godzinę</button></div>`;
   if (!server.open) {
     h += `<div class="form-err">${esc(server.message || 'W tej chwili nie przyjmujemy zamówień online. Zadzwoń: 728 343 338.')}</div>`;
   } else if (!timed()) {
     const d = asapDay();
     h += co.day
-      ? `<div class="asap"><svg><use href="#i-clock"/></svg><div><b>${d === server.today ? 'Dziś' : dayLabel(d, server.today).long[0].toUpperCase() + dayLabel(d, server.today).long.slice(1)}, jak najszybciej</b><br>Przywieziemy, jak tylko obiad będzie gotowy. Godziny nie trzeba wybierać.</div></div>`
+      ? `<div class="asap"><svg><use href="#i-clock"/></svg><div><b>${d === server.today ? 'Dziś' : dayLabel(d, server.today).long[0].toUpperCase() + dayLabel(d, server.today).long.slice(1)}, jak najszybciej</b><br>${isPickup() ? 'Po przyjęciu napiszemy SMS, o której będzie gotowe, a potem drugi, gdy można odebrać.' : 'Przywieziemy, jak tylko obiad będzie gotowy. Godziny nie trzeba wybierać.'}</div></div>`
       : `<div class="form-err">Na dziś już nie zdążymy, a specjałów nie przygotujemy na jutro. Usuń specjały lub zadzwoń: 728 343 338.</div>`;
   } else {
     h += `<div class="seg" role="radiogroup">` + days.map(x => `<button type="button" role="radio" data-day="${x.d}" aria-checked="${co.day === x.d}" ${!x.slots.length || x.blocked ? 'disabled' : ''}>${dayLabel(x.d, server.today).short}</button>`).join('') + `</div>`;
@@ -618,9 +635,9 @@ function renderCart() {
 
   h += `<div class="sec"><label class="field"><span>Uwagi do zamówienia <small>(opcj.)</small></span><textarea class="input" id="coNote" maxlength="300" rows="2" placeholder="np. proszę dzwonić z recepcji">${esc(co.note)}</textarea></label></div>`;
 
-  h += `<div class="totals"><div><span>Dostawa</span><span>gratis</span></div><div class="grand"><span>Razem</span><span class="price">${zl(cartTotal())}</span></div></div>`;
+  h += `<div class="totals">${isPickup() ? '' : '<div><span>Dostawa</span><span>gratis</span></div>'}<div class="grand"><span>Razem</span><span class="price">${zl(cartTotal())}</span></div></div>`;
   if (co.err) h += `<div class="form-err" id="coErr">${esc(co.err)}</div>`;
-  h += `<p class="legal">Wysyłając zamówienie, zgadzasz się na kontakt telefoniczny w sprawie dostawy.</p>`;
+  h += `<p class="legal">Wysyłając zamówienie, zgadzasz się na kontakt telefoniczny lub SMS w sprawie ${isPickup() ? 'odbioru' : 'dostawy'}.</p>`;
 
   $('#sheetBody').innerHTML = h;
   const can = server.open && co.day && co.time && cashOk();
@@ -640,6 +657,7 @@ $('#sheetBody').addEventListener('click', e => {
   }
   const ed = t.closest('[data-edit]');
   if (ed) { const i = +ed.dataset.edit; openDish(findItem(koszyk[i].id, allSpecials()), i); return; }
+  const md = t.closest('[data-mode]'); if (md) { co.mode = md.dataset.mode; co.time = null; co.day = null; co.err = ''; vibrate(); rerender(); return; }
   const day = t.closest('[data-day]'); if (day) { co.day = day.dataset.day; co.time = null; co.err = ''; rerender(); return; }
   const tm = t.closest('[data-time]'); if (tm) { co.time = tm.dataset.time; co.err = ''; vibrate(); rerender(); return; }
   const pay = t.closest('[data-pay]'); if (pay) { co.payment = pay.dataset.pay; store.set('tis_platnosc', co.payment); rerender(); return; }
@@ -667,6 +685,7 @@ async function placeOrder() {
   const btn = $('#orderBtn');
   co.note = ($('#coNote') || {}).value || '';
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span><span>Wysyłamy…</span>';
+  try { if (isPickup() && !window.__ac) window.__ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
   const payload = {
     m: KOD, customer: profil, day: co.day, time: co.time, payment: co.payment, note: co.note,
     cash: co.payment === 'gotowka' ? (cashAmount() === 'exact' ? 'exact' : cashAmount() / 100) : null,
@@ -698,18 +717,38 @@ function openDone() {
   if (!o) return openMenu();
   const p = o.profil || profil;
   const pl = o.loc || server.loc || { office: true, name: '' };
-  $('#doneWhen').textContent = pl.office
+  $('#doneWhen').textContent = pl.pickup
+    ? `Odbiór w bistro: ${PICKUP_ADDR}, ${dayLabel(o.day, warsawNow().date).long}${o.time && o.time !== ASAP ? ', na ' + o.time : ''}. Napiszemy SMS na ${fmtPhone(p.phone || '')}, ile to potrwa i kiedy będzie gotowe.`
+    : pl.office
     ? `Przyniesiemy na ${floorTxt(p.floor).toLowerCase()}, pokój ${p.room}, ${dayLabel(o.day, warsawNow().date).long}, ok. ${o.time}.`
     : (o.time && o.time !== ASAP) ? `Przywieziemy do: ${pl.name}, dla: ${p.name}, ${dayLabel(o.day, warsawNow().date).long}, o ${o.time}.`
     : `Przywieziemy do: ${pl.name}, dla: ${p.name}, ${dayLabel(o.day, warsawNow().date).long}, jak tylko będzie gotowe.`;
   $('#doneCode').textContent = 'Zamówienie #' + o.code;
   $('#doneSum').innerHTML = o.summary.map(s => `<div class="line"><div class="line-body"><div class="line-name">${s.qty}× ${esc(s.name)}</div>${s.opts ? `<div class="line-opts">${esc(s.opts)}</div>` : ''}</div><div class="line-side"><span class="line-sum price">${zl(s.sum)}</span></div></div>`).join('') +
     `<div class="totals" style="margin-top:4px;border-top:none"><div class="grand"><span>Razem</span><span class="price">${zl(o.total)}</span></div><div><span class="muted">${esc(o.payLabel || ((o.payment === 'karta' ? 'Karta lub BLIK' : 'Gotówka') + ' przy odbiorze'))}</span></div></div>`;
+  pickupDone = !!pl.pickup; readyShown = false; $('#readyBox').hidden = true;
+  const tl = pickupDone ? TRACK_PICKUP : TRACK_DOWOZ;
+  document.querySelectorAll('#track li').forEach(li => { const t = tl[li.dataset.s]; if (t) li.querySelector('div').innerHTML = `<b>${t[0]}</b><small>${t[1]}</small>`; });
   setTrack('nowe');
   show('vDone');
   poll(o.id);
 }
+const TRACK_DOWOZ = { 'w-drodze': ['W drodze do Ciebie', 'Za chwilę zapukamy'], dostarczone: ['Dostarczone', 'Smacznego!'] };
+const TRACK_PICKUP = { 'w-drodze': ['Gotowe do odbioru', 'Zapraszamy: ' + PICKUP_ADDR], dostarczone: ['Odebrane', 'Smacznego, szerokiej drogi!'] };
+let pickupDone = false, readyShown = false;
+// Taksówkarz: gdy kuchnia kliknie „Gotowe”, strona (jeśli otwarta) pokazuje wielki komunikat i dzwoni
+function readyAlert() {
+  if (readyShown) return; readyShown = true;
+  $('#readyBox').hidden = false; $('#readyBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.title = 'GOTOWE DO ODBIORU!';
+  try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch {}
+  try {
+    const ac = window.__ac || new (window.AudioContext || window.webkitAudioContext)(); window.__ac = ac; ac.resume && ac.resume();
+    [0, .25, .5, 1, 1.25, 1.5].forEach((t, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = [880, 1175, 1568][i % 3]; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.4, ac.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + .22); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .24); });
+  } catch {}
+}
 function setTrack(status) {
+  if (pickupDone && status === 'w-drodze') readyAlert();
   const idx = STATUS_ORDER.indexOf(status);
   document.querySelectorAll('#track li').forEach((li, i) => { li.classList.toggle('on', i <= idx); li.classList.toggle('now', i === idx); });
   if (status === 'anulowane') $('#doneCode').textContent += ' · anulowane, zadzwoń do nas';
@@ -718,6 +757,7 @@ async function poll(id) {
   clearTimeout(pollT);
   try {
     const d = await apiGet({ a: 'status', id });
+    if (d && d.eta && pickupDone) { const li = document.querySelector('#track li[data-s="przyjete"] small'); if (li) li.textContent = 'Będzie gotowe ok. ' + d.eta; }
     if (d && d.status) { setTrack(d.status); if (d.status === 'dostarczone' || d.status === 'anulowane') return; }
   } catch { /* spróbujemy ponownie */ }
   if (!$('#vDone').hidden) pollT = setTimeout(() => poll(id), 20000);
