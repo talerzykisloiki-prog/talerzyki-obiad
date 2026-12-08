@@ -74,12 +74,40 @@
     .live { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; color: var(--muted); }
     .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: blink 2s infinite; }
     @keyframes blink { 50% { opacity: .3; } }
+    /* ALARM nowego zamówienia: pełny ekran, miga czerwono-żółto, aż ktoś kliknie */
+    .alarm { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; background: #D7261E; animation: alarmBg .5s steps(1) infinite; }
+    .alarm[hidden] { display: none; }
+    @keyframes alarmBg { 50% { background: #FFD400; } }
+    .alarm-box { width: 100%; max-width: 720px; background: #0C1712; color: #fff; border-radius: 22px; padding: 26px 22px; display: grid; gap: 16px; text-align: center; box-shadow: 0 0 0 8px #000, 0 20px 60px rgba(0,0,0,.6); animation: alarmShake .5s infinite; }
+    @keyframes alarmShake { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+    .alarm-big { font-family: var(--sans); font-weight: 800; font-size: clamp(2rem, 7vw, 4.2rem); line-height: 1; letter-spacing: .02em; color: #FFD400; text-transform: uppercase; }
+    .alarm-list { display: grid; gap: 10px; text-align: left; max-height: 45vh; overflow: auto; }
+    .alarm-item { background: #1A2C24; border-radius: 14px; padding: 14px 16px; border-left: 6px solid #FFD400; }
+    .alarm-item b { font-size: 1.35rem; display: block; }
+    .alarm-item span { display: block; color: #EDE8DD; font-size: 1rem; margin-top: 4px; }
+    .alarm-btn { min-height: 76px; border-radius: 16px; background: #2FBF5B; color: #06140B; font-weight: 800; font-size: 1.6rem; letter-spacing: .04em; }
+    .alarm-btn2 { min-height: 52px; border-radius: 14px; border: 2px solid rgba(255,255,255,.4); color: #fff; font-weight: 700; font-size: 1.05rem; }
+    .armbar { position: sticky; top: 0; z-index: 150; width: 100%; padding: 14px 16px; background: #D7261E; color: #fff; font-weight: 800; font-size: 1.05rem; text-align: center; animation: blink 1.2s infinite; }
+    .armbar[hidden] { display: none; }
+    .alarm-ok { display: grid; gap: 6px; margin-top: 10px; font-size: .88rem; }
+    .alarm-ok span::before { content: "\2715  "; color: var(--danger); font-weight: 800; }
+    .alarm-ok span.on::before { content: "\2713  "; color: var(--ok); }
   </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></symbol>
 </defs></svg>
+
+<div class="alarm" id="alarm" hidden role="alertdialog" aria-live="assertive" aria-label="Nowe zamówienie">
+  <div class="alarm-box">
+    <div class="alarm-big" id="alarmTitle">Nowe zamówienie!</div>
+    <div class="alarm-list" id="alarmList"></div>
+    <button type="button" class="alarm-btn" id="alarmAccept">PRZYJMIJ</button>
+    <button type="button" class="alarm-btn2" id="alarmSeen">Widzę, wyłącz alarm</button>
+  </div>
+</div>
+<button type="button" class="armbar" id="armbar" hidden>Alarm jest WYŁĄCZONY. Kliknij tutaj, żeby go włączyć</button>
 
 <div class="app">
   <section class="login" id="vLogin">
@@ -124,9 +152,11 @@
           <button class="btn btn-brass btn-wide" type="button" id="saveState">Zapisz</button>
         </div>
         <div class="card" style="margin-top:14px">
-          <b>Powiadomienia</b>
-          <p class="hint">Trzymaj ten panel otwarty na telefonie lub tablecie w kuchni. Nowe zamówienie zagra dźwiękiem i pojawi się na górze listy. Odświeżanie co 15 sekund. Wszystkie zamówienia zapisują się też w Google Tabeli.</p>
-          <button class="btn btn-line btn-wide" type="button" id="testSound" style="margin-top:10px">Sprawdź dźwięk</button>
+          <b>Alarm nowego zamówienia</b>
+          <p class="hint">Nowe zamówienie: cały ekran miga na czerwono i żółto, syrena gra co 3 sekundy, karta w przeglądarce miga, a w rogu Windows wyskakuje powiadomienie, które nie znika samo. Alarm trwa, dopóki ktoś nie kliknie „Przyjmij” albo „Widzę”. Działa także, gdy panel jest w innej karcie albo okno jest zminimalizowane. Nie działa, gdy karta jest zamknięta.</p>
+          <div class="alarm-ok" id="alarmState"></div>
+          <button class="btn btn-brass btn-wide" type="button" id="armBtn" style="margin-top:10px">Włącz alarm i powiadomienia Windows</button>
+          <button class="btn btn-line btn-wide" type="button" id="testSound" style="margin-top:10px">Sprawdź alarm (próbne zamówienie)</button>
           <a class="btn btn-line btn-wide" href="https://docs.google.com/spreadsheets/d/1pkldRgA_ayhOaEyf4_3E9VI37IVGlIHSEiN67hcZfKk/edit" target="_blank" rel="noopener" style="margin-top:10px">Otwórz tabelę zamówień (Google)</a>
         </div>
         <button class="btn btn-line btn-wide" type="button" id="logout" style="margin-top:14px">Wyloguj</button>
@@ -158,24 +188,148 @@ async function api(op, body = {}) {
   return d;
 }
 
-// Dźwięk nowego zamówienia
-let ac;
-function beep() {
+// ═══ ALARM nowego zamówienia ═══
+// Dźwięk: przeglądarka pozwala grać dopiero po jednym kliknięciu na stronie (audio()).
+let ac, master;
+function audio() {
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    [0, .22, .44].forEach((t, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = [880, 1175, 1568][i]; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.35, ac.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + .2); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .22); });
-    navigator.vibrate && navigator.vibrate([200, 100, 200]);
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = ac.createDynamicsCompressor(); master = ac.createGain(); master.gain.value = 1;
+      master.connect(comp); comp.connect(ac.destination);
+    }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch {}
+  return ac;
+}
+const soundOn = () => !!ac && ac.state === 'running';
+function tone(t, f1, f2, dur, type, vol) {
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f1, t); o.frequency.linearRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .02);
+  g.gain.setValueAtTime(vol, t + dur - .03); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
+}
+function siren() { // ok. 2 s: trzy „uiu-uiu” + dzwonek
+  try {
+    if (!audio()) return;
+    const t = ac.currentTime + .03;
+    for (let i = 0; i < 3; i++) { tone(t + i * .5, 650, 1350, .25, 'sawtooth', .5); tone(t + i * .5 + .25, 1350, 650, .25, 'sawtooth', .5); }
+    [880, 1175, 1568].forEach((f, i) => tone(t + 1.55 + i * .15, f, f, .14, 'square', .4));
+    navigator.vibrate && navigator.vibrate([300, 100, 300, 100, 300]);
   } catch {}
 }
+
+// Zegar w osobnym wątku (Worker): Chrome nie spowalnia go, gdy karta jest w tle albo okno zminimalizowane
+let tickN = 0;
+function startTicker(fn) {
+  try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'], { type: 'text/javascript' }))); w.onmessage = fn; }
+  catch { setInterval(fn, 1000); }
+}
+
+// Powiadomienia Windows (nie znikają same: requireInteraction)
+const canNotify = () => 'Notification' in window && Notification.permission === 'granted';
+function sysNotify(list) {
+  if (!canNotify() || !list.length) return;
+  try {
+    const o = list[0];
+    const n = new Notification(list.length > 1 ? `NOWE ZAMÓWIENIA: ${list.length}` : `NOWE ZAMÓWIENIE #${o.code}`, {
+      body: list.map(x => `${who(x)} · ${x.items.map(l => l.qty + '× ' + l.name).join(', ')}`).join('\n'),
+      tag: 'tis-alarm', renotify: true, requireInteraction: true, icon: 'img/apple-touch-icon.png'
+    });
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch {}
+}
+
+// Ekran nie gaśnie, gdy panel jest otwarty
+let wake;
+async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch {} }
+document.addEventListener('visibilitychange', keepAwake);
+
+// Miganie karty: tytuł + czerwona ikonka
+const favEl = document.querySelector('link[rel=icon]'), favOrig = favEl.href;
+const favRed = (() => { try { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#E3170A'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 46px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('!', 32, 35); return c.toDataURL(); } catch { return favOrig; } })();
+let baseTitle = 'Panel kuchni';
+
+// Które zamówienia już ktoś „odebrał” (kliknął Przyjmij / Widzę) — pamiętane na tym komputerze
+const acked = new Set(JSON.parse(ls.get('tis_acked') || '[]'));
+const saveAcked = () => ls.set('tis_acked', JSON.stringify([...acked].slice(-300)));
+let alarmList = []; // zamówienia, które teraz alarmują
+let alarmSince = 0;
+const who = o => o.customer.floor === null ? `${o.locName}, ${o.customer.name || 'bez imienia'}` : `${o.locName}, ${floorTxt(o.customer.floor)}, pok. ${o.customer.room}`;
+const whenTxt = o => (isAsap(o) ? 'OD RAZU' : 'na ' + o.time) + (o.day !== today() ? ' · ' + dayTag(o.day) : '');
+
+function checkAlarm(list) {
+  const now = list.filter(o => o.status === 'nowe' && !acked.has(o.id));
+  const fresh = now.filter(o => !alarmList.some(a => a.id === o.id));
+  alarmList = [...alarmList.filter(a => a.test), ...now];
+  if (fresh.length) raiseAlarm(fresh);
+  else if (!alarmList.length) stopAlarm();
+  else renderAlarm();
+}
+function raiseAlarm(fresh) {
+  if (!alarmSince) alarmSince = tickN;
+  renderAlarm(); siren(); sysNotify(alarmList); keepAwake();
+}
+function renderAlarm() {
+  if (!alarmList.length) return stopAlarm();
+  $('#alarm').hidden = false;
+  $('#alarmTitle').textContent = alarmList.length > 1 ? `Nowe zamówienia: ${alarmList.length}!` : 'Nowe zamówienie!';
+  $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span></div>`).join('');
+}
+function stopAlarm() {
+  alarmList = []; alarmSince = 0; $('#alarm').hidden = true;
+  document.title = baseTitle; favEl.href = favOrig;
+}
+function ackAll() { for (const o of alarmList) if (!o.test) acked.add(o.id); saveAcked(); stopAlarm(); }
+$('#alarmSeen').addEventListener('click', ackAll);
+$('#alarmAccept').addEventListener('click', () => {
+  const list = alarmList.filter(o => !o.test); ackAll();
+  for (const o of list) setStatus(o.id, 'przyjete', o);
+  $('[data-tab="orders"]').click();
+});
+
+// Każde kliknięcie na stronie odblokowuje dźwięk
+document.addEventListener('pointerdown', audio, true);
+document.addEventListener('keydown', audio, true);
+async function arm() {
+  audio(); keepAwake();
+  try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch {}
+  armState();
+}
+$('#armbar').addEventListener('click', arm);
+$('#armBtn').addEventListener('click', arm);
+function armState() {
+  const inPanel = !$('#vPanel').hidden;
+  $('#armbar').hidden = !inPanel || soundOn();
+  const notif = !('Notification' in window) ? 'niedostępne w tej przeglądarce' : Notification.permission === 'denied' ? 'ZABLOKOWANE: kliknij kłódkę obok adresu strony i zezwól na powiadomienia' : Notification.permission === 'granted' ? 'włączone' : 'jeszcze nie włączone';
+  $('#alarmState').innerHTML = `<span class="${soundOn() ? 'on' : ''}">Dźwięk alarmu: ${soundOn() ? 'włączony' : 'WYŁĄCZONY (kliknij przycisk poniżej)'}</span><span class="${canNotify() ? 'on' : ''}">Powiadomienia Windows: ${notif}</span>`;
+}
+
+function onTick() {
+  tickN++;
+  if (!PIN || $('#vPanel').hidden) return;
+  if (tickN % 15 === 0) load(true);               // pobieranie zamówień co 15 s
+  if (tickN % 2 === 0) armState();
+  if (alarmList.length) {
+    const k = tickN - alarmSince;
+    if (k % 3 === 0) siren();                      // syrena co 3 s, aż ktoś kliknie
+    if (k > 0 && k % 30 === 0) sysNotify(alarmList); // powiadomienie Windows co 30 s
+    const on = tickN % 2 === 0;
+    document.title = on ? `🔴 NOWE ZAMÓWIENIE (${alarmList.length})` : `⚠⚠⚠ ${alarmList.length} × NOWE ⚠⚠⚠`;
+    favEl.href = on ? favRed : favOrig;
+  }
+}
+startTicker(onTick);
 
 // ─── Logowanie ───
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); PIN = $('#pin').value.trim();
-  ac = ac || new (window.AudioContext || window.webkitAudioContext)(); // odblokowanie dźwięku gestem
-  try { await api('ustawienia'); ls.set('tis_pin', PIN); start(); }
+  audio(); // odblokowanie dźwięku gestem
+  try { await api('ustawienia'); ls.set('tis_pin', PIN); start(); arm(); }
   catch { $('#pinErr').hidden = false; }
 });
-function logout() { PIN = ''; ls.del('tis_pin'); $('#vPanel').hidden = true; $('#vLogin').hidden = false; clearInterval(timer); }
+function logout() { PIN = ''; ls.del('tis_pin'); $('#vPanel').hidden = true; $('#vLogin').hidden = false; stopAlarm(); armState(); }
 $('#logout').addEventListener('click', logout);
 
 // ─── Zakładki ───
@@ -188,7 +342,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
 
 // ─── Zamówienia ───
 const STATUSY = [['nowe', 'Nowe'], ['przyjete', 'Przyjęte'], ['w-drodze', 'W drodze'], ['dostarczone', 'Dostar­czone']];
-let known = null, timer, orders = [];
+let orders = [];
 const floorTxt = f => f === 0 ? 'Parter' : `Piętro ${f}`;
 let locF = 'all';
 function renderLocFilter() {
@@ -210,7 +364,8 @@ function renderList(orders) {
   const sum = active.reduce((a, o) => a + o.total, 0);
   const nowe = orders.filter(o => o.status === 'nowe').length;
   $('#newCnt').hidden = !nowe; $('#newCnt').textContent = nowe;
-  document.title = (nowe ? `(${nowe}) ` : '') + 'Panel kuchni';
+  baseTitle = (nowe ? `(${nowe}) ` : '') + 'Panel kuchni';
+  if (!alarmList.length) document.title = baseTitle;
   // Podsumowanie porcji do przygotowania
   const portions = {};
   for (const o of active) if (o.status !== 'dostarczone') for (const l of o.items) portions[l.name] = (portions[l.name] || 0) + l.qty;
@@ -251,10 +406,10 @@ async function load(silent) {
     } else d = await api('zamowienia', { day });
     // Odświeżenie mogło wystartować, zanim Google zapisał zmianę statusu: nie cofamy jej
     for (const x of d.orders) if (pending[x.id]) { if (x.status === pending[x.id]) delete pending[x.id]; else x.status = pending[x.id]; }
-    const ids = new Set(d.orders.map(o => o.id));
-    if (known && day === today()) { const fresh = d.orders.filter(o => !known.has(o.id)); if (fresh.length) { beep(); toast(`Nowe zamówienie: ${fresh[0].customer.floor === null ? fresh[0].locName + ', ' + fresh[0].customer.name : floorTxt(fresh[0].customer.floor) + ', pok. ' + fresh[0].customer.room}`); } }
-    if (day === today()) known = ids;
     orders = d.orders; render();
+    // Alarm zawsze patrzy na dziś + następny dzień roboczy, nawet gdy oglądamy inny dzień
+    if (day === today()) checkAlarm(d.orders);
+    else { const [a, b] = await Promise.all([api('zamowienia', { day: today() }), api('zamowienia', { day: nextWorkday(today()) })]); checkAlarm([...a.orders, ...b.orders]); }
     $('#live').textContent = 'odświeżono ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   } catch (e) { if (!silent) toast('Nie udało się pobrać zamówień'); }
 }
@@ -263,12 +418,16 @@ $('#orders').addEventListener('click', async e => {
   const b = e.target.closest('[data-s],[data-cancel]'); if (!b) return;
   const id = b.dataset.id || b.dataset.cancel, status = b.dataset.s || 'anulowane';
   if (status === 'anulowane' && !confirm('Anulować to zamówienie?')) return;
-  const o = orders.find(x => x.id === id); const prev = o.status; o.status = status;
+  if (status !== 'nowe') { acked.add(id); saveAcked(); alarmList = alarmList.filter(a => a.id !== id); renderAlarm(); }
+  setStatus(id, status);
+});
+async function setStatus(id, status, fallback) {
+  const o = orders.find(x => x.id === id) || fallback; if (!o) return; const prev = o.status; o.status = status;
   pending[id] = status; // pamiętamy zmianę, dopóki Google jej nie potwierdzi
   render();
   try { await api('status', { id, day: o.day, status }); }
   catch { delete pending[id]; o.status = prev; render(); toast('Nie zapisano, spróbuj ponownie'); }
-});
+}
 
 // ─── Specjały ───
 let settings;
@@ -289,7 +448,12 @@ $('#openToggle').addEventListener('click', e => { const b = e.currentTarget; b.s
 $('#saveState').addEventListener('click', async () => {
   try { await api('stan', { open: $('#openToggle').getAttribute('aria-checked') === 'true', message: $('#closedMsg').value }); toast('Zapisano'); } catch { toast('Nie zapisano'); }
 });
-$('#testSound').addEventListener('click', beep);
+$('#testSound').addEventListener('click', () => {
+  audio();
+  alarmList = alarmList.filter(a => !a.test);
+  alarmList.push({ id: 'test', test: true, code: 'TEST', status: 'nowe', day: today(), time: 'od razu', locName: 'Próba', total: 3400, customer: { floor: null, name: 'to tylko test' }, items: [{ qty: 1, name: 'Danie próbne' }] });
+  raiseAlarm(alarmList);
+});
 
 async function start() {
   $('#vLogin').hidden = true; $('#vPanel').hidden = false;
@@ -298,8 +462,8 @@ async function start() {
   LOCS = settings.locations || [];
   $('#openToggle').setAttribute('aria-checked', settings.open); $('#closedMsg').value = settings.message || '';
   renderSpecials();
+  armState();
   await load();
-  clearInterval(timer); timer = setInterval(() => load(true), 15000);
 }
 if (PIN) start().catch(() => {});
 </script>
