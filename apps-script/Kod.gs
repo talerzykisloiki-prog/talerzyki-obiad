@@ -25,7 +25,6 @@ const DODATKI = [
 const SUROWKI = [
   'Buraczki z cebulką',
   'Mizeria',
-  'Marchewka z jabłkiem i selerem',
   'Kapusta kiszona',
   'Ogórki kiszone',
   'Sałatka ze świeżych warzyw z winegretem',
