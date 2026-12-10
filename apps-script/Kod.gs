@@ -1,4 +1,4 @@
-// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-08 14:24 (node apps-script/zbuduj.mjs).
+// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-10 10:04 (node apps-script/zbuduj.mjs).
 // Wklej CAŁOŚĆ do edytora Apps Script (Rozszerzenia → Apps Script) w miejsce kodu.
 
 // ═══════════════════════════════════════════════════════════════
@@ -160,6 +160,10 @@ const GYM_CATEGORIES = [
 // Dostępne cały dzień. Makro: tools/makro.py (gramatury Doroty 04.12.2026, tabele składu, wartości szacunkowe).
 // m = { kcal, b: białko, t: tłuszcz, w: węglowodany } w gramach. price 0 = czeka na cenę (niewidoczne).
 const fx = (id, name, price, desc, m, extra) => ({ id, name, price, desc, macro: m, flex: true, ...(extra || {}) });
+// Szejki na białku KFD: 2 gramatury, każda z własnym makro i ceną. k/m = [kcal, białko, tłuszcz, węglowodany]
+const mk = ([kcal, b, t, w]) => ({ kcal, b, t, w });
+const shake = (id, name, sklad, k, m) => fx(id, name, 2400, `Mleko, białko waniliowe KFD, skyr, ${sklad}.`, mk(k),
+  { sizes: true, variants: { label: 'Pojemność', options: [{ name: '500 ml' }, { name: '250 ml', delta: -800, macro: mk(m) }] } });
 const FLEX_CATEGORIES = [
   { id: 'fx-salatki', name: 'Sałatki',
     items: [
@@ -194,6 +198,14 @@ const FLEX_CATEGORIES = [
     items: [
       fx('fx-ruskie', 'Ruskie', 3200, '7 szt. domowych pierogów z farszem ziemniaczano-serowym, z okrasą z cebulki i łyżką kwaśnej śmietany.', { kcal: 615, b: 27, t: 22, w: 77 }),
       fx('fx-z-miesem', 'Z mięsem', 3400, '7 szt. domowych pierogów z farszem mięsnym z okrasą z cebulki i łyżką kwaśnej śmietany.', { kcal: 850, b: 52, t: 45, w: 57 }),
+    ] },
+  { id: 'fx-szejki', name: 'Szejki białkowe KFD', note: 'Na białku firmy KFD: 30 g białka KFD w 500 ml, 15 g w 250 ml. Wartości szacunkowe.',
+    items: [
+      shake('fx-szejk-truskawka', 'Strawberry Protein', 'truskawki, banan', [375, 44, 8, 36], [188, 22, 4, 18]),
+      shake('fx-szejk-banan', 'Banana Vanilla', 'banan, cynamon', [414, 44, 8, 46], [207, 22, 4, 23]),
+      shake('fx-szejk-czekolada', 'Chocolate Protein', 'kakao, gorzka czekolada, banan', [420, 45, 12, 37], [210, 22.5, 6, 18.5]),
+      shake('fx-szejk-karmel', 'Salted Caramel', 'kajmak, banan, sól', [407, 44, 9, 35], [204, 22, 4.5, 17.5]),
+      shake('fx-szejk-monte', 'Monte Protein', 'masło orzechowe, kakao, banan', [473, 49, 18, 37], [237, 24.5, 9, 18.5]),
     ] },
 ];
 // Od tej godziny siłownia może zamawiać też specjały dnia, dania obiadowe i desery z ekranu (czas Polski)

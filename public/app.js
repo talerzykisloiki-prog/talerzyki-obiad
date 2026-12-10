@@ -2,7 +2,7 @@ import {
   CATEGORIES, PROFILES, profileCategories, isHidden, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
   findItem, unitPrice, halfPrice, zl, OPEN_FROM, OPEN_TO, LEAD_MIN, SLOT_STEP, PIETRA,
   ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM, pickupSlots, orderWindowOpen, ORDER_CLOSED_MSG,
-} from './menu.js?v=22';
+} from './menu.js?v=23';
 import { API_URL } from './config.js?v=11';
 
 // Tajny kod miejsca z linku (?m=…). Bez niego nie da się zamówić.
@@ -154,7 +154,8 @@ function applyTheme() {
   $('#vDone h1').innerHTML = T.doneH;
 }
 // Makro: kcal przy nazwie dania, 3 makroskładniki w różnych kolorach z podpisem
-const macroLine = m => `<span class="mc b">Białko <b>${m.b} g</b></span><span class="mc t">Tłuszcz <b>${m.t} g</b></span><span class="mc w">Węglowodany <b>${m.w} g</b></span>`;
+const macroLine = m => `<span class="mc b">Białko <b>${nr(m.b)} g</b></span><span class="mc t">Tłuszcz <b>${nr(m.t)} g</b></span><span class="mc w">Węglowodany <b>${nr(m.w)} g</b></span>`;
+const nr = v => String(v).replace('.', ',');
 const kcalTag = m => m ? ` <span class="kcal">${m.kcal} kcal</span>` : '';
 // Siłownia: specjały i dania obiadowe dopiero od GYM_EXTRA_FROM (serwer sprawdza to samo)
 const canHalf = it => !!it.half && !isGym();   // siłownia: bez pół porcji
@@ -162,7 +163,7 @@ const lockedNow = it => gymAfterNoon(it, profileId()) && warsawNow().minutes < t
 function macroTable(m) {
   const row = (n, v, u, sub) => `<div class="mt-row${sub ? ' sub' : ''}"><span>${n}</span><b>${v} ${u}</b></div>`;
   return `<div class="macro-card"><div class="mt-head"><b>Wartości odżywcze</b><span>${m.g ? `porcja ${m.g} g` : 'cała porcja'}</span></div>
-    <div class="mt-big"><div><b>${m.kcal}</b><span>kcal</span></div><div><b>${m.b}</b><span>białko g</span></div><div><b>${m.t}</b><span>tłuszcz g</span></div><div><b>${m.w}</b><span>węgl. g</span></div></div>
+    <div class="mt-big"><div><b>${m.kcal}</b><span>kcal</span></div><div><b>${nr(m.b)}</b><span>białko g</span></div><div><b>${nr(m.t)}</b><span>tłuszcz g</span></div><div><b>${nr(m.w)}</b><span>węgl. g</span></div></div>
     ${m.fib != null ? row('Błonnik', m.fib, 'g', true) : ''}
     <p class="mt-note">Wartości szacunkowe, z gramatur kuchni.${m.noSide ? ' Dodatek wybrany osobno nie jest wliczony (zwykle +130-190 kcal).' : ''}</p></div>`;
 }
@@ -316,7 +317,7 @@ function dishHTML(it) {
       <div class="dish-name">${esc(it.name)}${kcalTag(it.macro)}</div>
       ${it.desc ? `<div class="dish-desc">${esc(it.desc)}</div>` : ''}
       ${it.macro ? `<div class="dish-macro">${macroLine(it.macro)}</div>` : ''}
-      <div class="dish-meta"><span class="dish-price price">${zl(disc(it.price))}</span>${canHalf(it) ? `<span class="dish-half price">½ porcji ${zl(halfPrice(it))}</span>` : ''}${tags.map(t => `<span class="dish-tag">${t}</span>`).join('')}${inCart ? `<span class="incart">${inCart} w koszyku</span>` : ''}</div>
+      <div class="dish-meta"><span class="dish-price price">${it.sizes ? '500 ml · ' : ''}${zl(disc(it.price))}</span>${it.sizes ? `<span class="dish-half price">250 ml · ${zl(unitPrice(it, { variant: 1 }))}</span>` : ''}${canHalf(it) ? `<span class="dish-half price">½ porcji ${zl(halfPrice(it))}</span>` : ''}${tags.map(t => `<span class="dish-tag">${t}</span>`).join('')}${inCart ? `<span class="incart">${inCart} w koszyku</span>` : ''}</div>
     </div>
     ${it.img
       ? `<div class="dish-thumb"><img src="img/sm/${esc(it.img)}" alt="" loading="lazy" decoding="async" width="84" height="84"><span class="plus">+</span></div>`
@@ -430,8 +431,8 @@ function renderDish() {
   h += it.img
     ? `<div class="sheet-img"><img src="img/${esc(it.img)}" alt="${esc(it.name)}" decoding="async" style="background:url(img/sm/${esc(it.img)}) center/cover"></div>`
     : `<div class="sheet-img ph" aria-hidden="true"><span class="ph-mono">TS</span><small>Zdjęcie wkrótce</small></div>`;
-  h += `<div class="sheet-title"><h3 id="sheetTitle">${esc(it.name)}</h3>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}<span class="price">${zl(disc(it.price))}</span></div>`;
-  if (it.macro) h += macroTable(it.macro);
+  h += `<div class="sheet-title"><h3 id="sheetTitle">${esc(it.name)}</h3>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}<span class="price">${zl(it.sizes ? unitPrice(it, { variant: cur.variant }) : disc(it.price))}</span></div>`;
+  if (it.macro) h += macroTable((it.sizes && it.variants.options[cur.variant].macro) || it.macro);
   if (canHalf(it)) {
     const base = unitPrice(it, { variant: cur.variant }), half = unitPrice(it, { variant: cur.variant, half: true });
     h += `<div class="size-seg" role="radiogroup" aria-label="Wielkość porcji">
@@ -442,7 +443,7 @@ function renderDish() {
 
   if (it.variants) {
     h += `<div class="opt"><div class="opt-head"><b>${esc(it.variants.label)}</b><span>wybierz 1</span></div><div class="opt-list" role="radiogroup">` +
-      it.variants.options.map((o, i) => `<button type="button" class="pill" role="radio" data-k="variant" data-v="${i}" aria-checked="${cur.variant === i}">${esc(o.name)}${o.delta ? `<span class="plus-price">+${zl(o.delta)}</span>` : ''}</button>`).join('') + '</div></div>';
+      it.variants.options.map((o, i) => `<button type="button" class="pill" role="radio" data-k="variant" data-v="${i}" aria-checked="${cur.variant === i}">${esc(o.name)}${it.sizes ? `<span class="plus-price">${zl(unitPrice(it, { variant: i }))}</span>` : o.delta ? `<span class="plus-price">+${zl(o.delta)}</span>` : ''}</button>`).join('') + '</div></div>';
   }
   if (it.sides) {
     const dodSel = cur.dodatki.length ? cur.dodatki[0] : (cur.noDod ? BEZ_DODATKU : null);
