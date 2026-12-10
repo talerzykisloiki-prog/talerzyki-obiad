@@ -1,4 +1,4 @@
-// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-10 10:04 (node apps-script/zbuduj.mjs).
+// Obiad do biura - Talerzyki i Słoiki. Plik wygenerowany 2026-12-10 10:15 (node apps-script/zbuduj.mjs).
 // Wklej CAŁOŚĆ do edytora Apps Script (Rozszerzenia → Apps Script) w miejsce kodu.
 
 // ═══════════════════════════════════════════════════════════════
@@ -206,6 +206,10 @@ const FLEX_CATEGORIES = [
       shake('fx-szejk-czekolada', 'Chocolate Protein', 'kakao, gorzka czekolada, banan', [420, 45, 12, 37], [210, 22.5, 6, 18.5]),
       shake('fx-szejk-karmel', 'Salted Caramel', 'kajmak, banan, sól', [407, 44, 9, 35], [204, 22, 4.5, 17.5]),
       shake('fx-szejk-monte', 'Monte Protein', 'masło orzechowe, kakao, banan', [473, 49, 18, 37], [237, 24.5, 9, 18.5]),
+    ] },
+  { id: 'fx-shoty', name: 'Shot odpornościowy',
+    items: [
+      fx('fx-shot-odpornosc', 'Shot odpornościowy 200 ml', 1600, 'Imbir, sok i skórka z cytryny, miód, kurkuma.', { kcal: 10, b: 0, t: 0, w: 2 }),
     ] },
 ];
 // Od tej godziny siłownia może zamawiać też specjały dnia, dania obiadowe i desery z ekranu (czas Polski)
