@@ -82,6 +82,11 @@
     .smsbox-in h3 { font-size: 1.2rem; }
     .sms-to { font-size: 1.6rem; font-weight: 800; color: #FFD95C; letter-spacing: .03em; }
     .smsbox-in textarea { min-height: 110px; font-size: 1rem; }
+    .o-price { float: right; margin-left: 10px; font-weight: 700; white-space: nowrap; }
+    .o-msg { margin-top: 10px; }
+    .wa-btn { background: #25D366; color: #06140B; font-weight: 800; text-align: center; }
+    .smsbox-in { max-height: calc(100dvh - 24px); overflow: auto; }
+    .smsbox-in textarea { min-height: 190px !important; }
     .sms-act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .o-pay { margin-top: 8px; font-size: .92rem; font-weight: 600; color: var(--text); }
     .o-pay.o-pay-cash { color: var(--ok); }
@@ -128,12 +133,14 @@
     <button type="button" class="alarm-mute" id="alarmMute">🔇 Wycisz dźwięk</button>
   </div>
 </div>
-<div class="smsbox" id="smsBox" hidden role="dialog" aria-label="SMS do kierowcy">
+<div class="smsbox" id="smsBox" hidden role="dialog" aria-label="Wiadomość do klienta">
   <div class="smsbox-in">
     <h3 id="smsTitle">SMS do kierowcy</h3>
     <div class="sms-to" id="smsTo"></div>
-    <textarea class="input" id="smsText" aria-label="Treść SMS"></textarea>
+    <label class="field" id="smsEtaRow"><span>Będziemy o (godzina)</span><input class="input" id="smsEta" inputmode="numeric" placeholder="np. 14:10"></label>
+    <textarea class="input" id="smsText" aria-label="Treść wiadomości"></textarea>
     <p class="hint" style="margin:0" id="smsHint">Tekst jest już skopiowany. Wklej go w SMS na telefonie bistro albo kliknij „Otwórz SMS”.</p>
+    <a class="btn btn-wide wa-btn" id="waOpen" href="#" target="_blank" rel="noopener">Wyślij na WhatsApp</a>
     <div class="sms-act"><a class="btn btn-brass" id="smsOpen" href="#">Otwórz SMS</a><button type="button" class="btn btn-line" id="smsCopy">Kopiuj tekst</button></div>
     <button type="button" class="btn btn-line btn-wide" id="smsClose">Zamknij</button>
   </div>
@@ -309,7 +316,7 @@ function renderAlarm() {
   $('#alarm').hidden = false;
   $('#alarmMute').setAttribute('aria-pressed', muted); $('#alarmMute').textContent = muted ? '🔔 Dźwięk wyciszony, włącz z powrotem' : '🔇 Wycisz dźwięk';
   $('#alarmTitle').textContent = alarmList.length > 1 ? `Nowe zamówienia: ${alarmList.length}!` : 'Nowe zamówienie!';
-  $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span>
+  $('#alarmList').innerHTML = alarmList.map(o => `<div class="alarm-item"><b>${esc(whenTxt(o))} · ${esc(who(o))}</b><span>${esc(o.items.map(l => l.qty + '× ' + l.name + (l.sum ? ' (' + zl(l.sum) + ')' : '')).join(', '))}</span><span>#${esc(o.code)} · ${zl(o.total)}</span>
     ${o.customer.phone ? `<span class="alarm-tel">tel. ${esc(o.customer.phone)}</span>` : ''}
     <div class="alarm-act"><button type="button" class="alarm-btn" data-al="ok" data-id="${o.id}">PRZYJMIJ</button><button type="button" class="alarm-no" data-al="no" data-id="${o.id}">ODRZUĆ</button></div></div>`).join('');
 }
@@ -415,15 +422,34 @@ function pickupRow(o) {
     ${o.status === 'w-drodze' ? `<button class="line" data-pk="sms2" data-id="${o.id}">SMS: gotowe (jeszcze raz)</button>` : ''}</div></div>`;
 }
 let smsNow = null;
-function openSms(o, kind) {
+// Wiadomość z pozycjami i cenami (dowóz). Wysyłka jednym kliknięciem w WhatsApp albo SMS.
+function msgText(o, at) {
+  const lines = o.items.map(l => `${l.qty}× ${l.name}${l.half ? ' (½ porcji)' : ''}${l.sum ? ' - ' + zl(l.sum) : ''}`);
+  const where = o.customer.floor === null ? '' : ` (${floorTxt(o.customer.floor).toLowerCase()}, pokój ${o.customer.room})`;
+  const when = at ? `Będziemy o ${at}${where}.` : `Dowieziemy jak najszybciej${where}.`;
+  return `Dzień dobry! Talerzyki i Słoiki: przyjęliśmy zamówienie #${o.code}${o.day !== today() ? ' ' + dayTag(o.day) : ''}.\n${lines.join('\n')}\nRazem: ${zl(o.total)}. ${o.paymentLabel}.\n${when}`;
+}
+function showBox(o, title, text, eta) {
   smsNow = o;
-  $('#smsTitle').textContent = kind === 'gotowe' ? 'SMS: zamówienie gotowe' : 'SMS: zamówienie przyjęte';
-  $('#smsTo').textContent = o.customer.phone ? o.customer.phone : 'brak numeru, zadzwoń lub poczekaj na kierowcę';
-  $('#smsText').value = smsText(o, kind);
-  updSms(); copySms();
+  $('#smsTitle').textContent = title;
+  $('#smsTo').textContent = o.customer.phone ? o.customer.phone : 'brak numeru telefonu';
+  $('#smsEtaRow').hidden = eta === null;
+  $('#smsEta').value = eta || '';
+  $('#smsText').value = text;
+  $('#waOpen').hidden = $('#smsOpen').hidden = !o.customer.phone;
+  updSms();
   $('#smsBox').hidden = false;
 }
-function updSms() { $('#smsOpen').href = `sms:+48${tel9(smsNow && smsNow.customer.phone)}?body=${encodeURIComponent($('#smsText').value)}`; }
+const openMsg = o => { const at = hasTime(o) ? o.time : ''; showBox(o, 'Wiadomość do klienta', msgText(o, at), at); $('#smsHint').textContent = 'WhatsApp otworzy się z gotowym tekstem, wystarczy nacisnąć „Wyślij”.'; };
+$('#smsEta').addEventListener('input', e => { $('#smsText').value = msgText(smsNow, e.target.value.trim()); updSms(); });
+function openSms(o, kind) {
+  showBox(o, kind === 'gotowe' ? 'Wiadomość: zamówienie gotowe' : 'Wiadomość: zamówienie przyjęte', smsText(o, kind), null);
+  copySms();
+}
+function updSms() {
+  const tel = '48' + tel9(smsNow && smsNow.customer.phone), body = encodeURIComponent($('#smsText').value);
+  $('#smsOpen').href = `sms:+${tel}?body=${body}`; $('#waOpen').href = `https://wa.me/${tel}?text=${body}`;
+}
 async function copySms() { try { await navigator.clipboard.writeText($('#smsText').value); $('#smsHint').textContent = 'Tekst jest skopiowany. Wklej go w SMS na telefonie bistro albo kliknij „Otwórz SMS”.'; } catch { $('#smsHint').textContent = 'Zaznacz tekst i skopiuj go, albo kliknij „Otwórz SMS”.'; } }
 $('#smsText').addEventListener('input', updSms);
 $('#smsCopy').addEventListener('click', () => { copySms(); toast('Skopiowano'); });
@@ -487,11 +513,12 @@ function renderList(orders) {
     ${o.customer.phone ? `<a class="o-tel" href="tel:+48${esc(tel9(o.customer.phone))}"><svg><use href="#i-phone"/></svg>${esc(o.customer.phone)}</a>` : ''}
     ${o.pickup && o.eta && o.status !== 'anulowane' ? `<span class="o-eta">Gotowe ok. ${esc(o.eta)}</span>` : ''}
     ${pickupRow(o)}
-    <ul class="o-items">${o.items.map(l => `<li><b>${l.qty}× ${esc(l.name)}</b>${l.variant ? ` · ${esc(l.variant)}` : ''}${l.half ? ' <span class="half">½ porcji</span>' : ''}
+    <ul class="o-items">${o.items.map(l => `<li>${l.sum ? `<span class="o-price">${zl(l.sum)}</span>` : ''}<b>${l.qty}× ${esc(l.name)}</b>${l.qty > 1 && l.unit ? ` (po ${zl(l.unit)})` : ''}${l.variant ? ` · ${esc(l.variant)}` : ''}${l.half ? ' <span class="half">½ porcji</span>' : ''}
       ${(l.dodatki?.length || l.surowki?.length) ? `<div>${esc([...(l.dodatki || []), ...(l.surowki || [])].join(' · '))}</div>` : (l.dodatki ? '<div>bez dodatku</div>' : '')}
       ${l.extras?.length ? `<div>+ ${esc(l.extras.join(', '))}</div>` : ''}${l.note ? `<div>„${esc(l.note)}”</div>` : ''}</li>`).join('')}</ul>
     ${o.note ? `<div class="o-note">${esc(o.note)}</div>` : ''}
     <div class="o-pay ${/reszta|odliczona/.test(o.paymentLabel) ? 'o-pay-cash' : ''}">${esc(o.paymentLabel.replace(/\s[\u2013\u2014-]\s/, ': '))}</div>
+    ${!o.pickup && o.status !== 'anulowane' ? `<button type="button" class="btn btn-line btn-wide o-msg" data-msg="${o.id}">Wiadomość do klienta</button>` : ''}
     <div class="o-foot"><span class="o-total">Razem ${zl(o.total)}</span>${o.status !== 'anulowane' ? `<button class="o-cancel" data-cancel="${o.id}">Anuluj</button>` : '<span class="o-cancel">Anulowane</span>'}</div>
     ${o.status !== 'anulowane' ? `<div class="o-status">${(o.pickup ? STATUSY_ODBIOR : STATUSY).map(([k, n]) => `<button data-id="${o.id}" data-s="${k}" aria-pressed="${o.status === k}">${n}</button>`).join('')}</div>` : ''}
   </article>`).join('');
@@ -521,6 +548,8 @@ async function load(silent) {
 $('#day').addEventListener('change', () => { $('#ordersTitle').textContent = $('#day').value === today() ? 'Dziś i następny dzień' : $('#day').value; load(); });
 $('#orders').addEventListener('click', async e => {
   if (onPk(e)) return;
+  const m = e.target.closest('[data-msg]');
+  if (m) { const o = orders.find(x => x.id === m.dataset.msg); if (o) openMsg(o); return; }
   const b = e.target.closest('[data-s],[data-cancel]'); if (!b) return;
   const id = b.dataset.id || b.dataset.cancel, status = b.dataset.s || 'anulowane';
   if (status === 'anulowane' && !confirm('Anulować to zamówienie?')) return;
