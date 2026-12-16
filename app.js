@@ -2,7 +2,7 @@ import {
   CATEGORIES, PROFILES, profileCategories, isHidden, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
   findItem, unitPrice, halfPrice, zl, OPEN_FROM, OPEN_TO, LEAD_MIN, SLOT_STEP, PIETRA,
   ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM, pickupSlots, orderWindowOpen, ORDER_CLOSED_MSG,
-} from './menu.js?v=24';
+} from './menu.js?v=25';
 import { API_URL } from './config.js?v=11';
 
 // Tajny kod miejsca z linku (?m=…). Bez niego nie da się zamówić.
@@ -291,7 +291,7 @@ function renderHalfPromo() {
     $('#halfPromo').innerHTML = `<span class="hp-badge"><b>💪</b></span><span class="hp-title">Trening zrobiony? <em>Teraz paliwo</em></span><span class="hp-ex">Każde danie z policzonymi kaloriami i makro</span>`;
     return;
   }
-  const ex = findItem('schabowy') || CATEGORIES[0].items[0];
+  const ex = findItem('kotlety-mielone') || CATEGORIES[0].items[0];
   if (isGaleria()) {
     $('#halfPromo').innerHTML = `<span class="hp-badge"><b>−10%</b></span>
     <span class="hp-title">Jesteście z galerii? <em>To ceny dla swoich</em></span>
@@ -301,8 +301,8 @@ function renderHalfPromo() {
   }
   $('#halfPromo').innerHTML = `<span class="hp-badge"><b>½</b><small>−30%</small></span>
     <span class="hp-title">Mniejszy głód? <em>Pół porcji</em> taniej</span>
-    <span class="hp-ex">np. ${esc(ex.name)}: <s>${zl(ex.price)}</s> → <b>${zl(halfPrice(ex))}</b></span>
-    <span class="hp-go">Każde danie: wybierz „Pół porcji” →</span>`;
+    <span class="hp-ex">np. ${esc(ex.name)}: <s>${zl(unitPrice(ex))}</s> → <b>${zl(halfPrice(ex))}</b></span>
+    <span class="hp-go">Wybierz „Pół porcji” →</span>`;
 }
 $('#whereBtn').addEventListener('click', openStart);
 
@@ -317,7 +317,7 @@ function dishHTML(it) {
       <div class="dish-name">${esc(it.name)}${kcalTag(it.macro)}</div>
       ${it.desc ? `<div class="dish-desc">${esc(it.desc)}</div>` : ''}
       ${it.macro ? `<div class="dish-macro">${macroLine(it.macro)}</div>` : ''}
-      <div class="dish-meta"><span class="dish-price price">${it.sizes ? '500 ml · ' : ''}${zl(disc(it.price))}</span>${it.sizes ? `<span class="dish-half price">250 ml · ${zl(unitPrice(it, { variant: 1 }))}</span>` : ''}${canHalf(it) ? `<span class="dish-half price">½ porcji ${zl(halfPrice(it))}</span>` : ''}${tags.map(t => `<span class="dish-tag">${t}</span>`).join('')}${inCart ? `<span class="incart">${inCart} w koszyku</span>` : ''}</div>
+      <div class="dish-meta"><span class="dish-price price">${it.sizes ? '500 ml · ' : ''}${zl(unitPrice(it))}</span>${it.sizes ? `<span class="dish-half price">250 ml · ${zl(unitPrice(it, { variant: 1 }))}</span>` : ''}${canHalf(it) ? `<span class="dish-half price">½ porcji ${zl(halfPrice(it))}</span>` : ''}${tags.map(t => `<span class="dish-tag">${t}</span>`).join('')}${inCart ? `<span class="incart">${inCart} w koszyku</span>` : ''}</div>
     </div>
     ${it.img
       ? `<div class="dish-thumb"><img src="img/sm/${esc(it.img)}" alt="" loading="lazy" decoding="async" width="84" height="84"><span class="plus">+</span></div>`
@@ -431,7 +431,7 @@ function renderDish() {
   h += it.img
     ? `<div class="sheet-img"><img src="img/${esc(it.img)}" alt="${esc(it.name)}" decoding="async" style="background:url(img/sm/${esc(it.img)}) center/cover"></div>`
     : `<div class="sheet-img ph" aria-hidden="true"><span class="ph-mono">TS</span><small>Zdjęcie wkrótce</small></div>`;
-  h += `<div class="sheet-title"><h3 id="sheetTitle">${esc(it.name)}</h3>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}<span class="price">${zl(it.sizes ? unitPrice(it, { variant: cur.variant }) : disc(it.price))}</span></div>`;
+  h += `<div class="sheet-title"><h3 id="sheetTitle">${esc(it.name)}</h3>${it.desc ? `<p>${esc(it.desc)}</p>` : ''}<span class="price">${zl(unitPrice(it, { variant: it.sizes ? cur.variant : 0 }))}</span></div>`;
   if (it.macro) h += macroTable((it.sizes && it.variants.options[cur.variant].macro) || it.macro);
   if (canHalf(it)) {
     const base = unitPrice(it, { variant: cur.variant }), half = unitPrice(it, { variant: cur.variant, half: true });
@@ -533,7 +533,7 @@ $('#cartBtn').addEventListener('click', () => { renderCart(); openSheet('cart');
 function lineOpts(l, it) {
   const o = [];
   if (it.variants) o.push(it.variants.options[l.variant | 0].name);
-  if (l.half) o.push('pół porcji');
+  if (l.half && it.half) o.push('pół porcji');
   if (it.sides) o.push(...(l.dodatki.length ? l.dodatki : [BEZ_DODATKU.toLowerCase()]), ...l.surowki);
   if (it.extras) for (const x of it.extras) if (l.extras.includes(x.id)) o.push('+ ' + x.name);
   if (l.note) o.push('„' + l.note + '”');

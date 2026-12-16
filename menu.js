@@ -36,6 +36,11 @@ export const LIMIT_SUROWKI = 2;
 // Na razie pół porcji można wziąć z KAŻDEGO dania (także specjałów).
 export const POL_PORCJI_RABAT = 0.30;
 
+// Wszystko wydajemy w opakowaniach: +2 zł do każdej sztuki, jak na Pyszne (16.12.2026).
+export const OPAKOWANIE = 200;
+// Tych dań nie dzielimy na pół porcji (16.12.2026)
+export const BEZ_POLOWKI = /schabow|panierowan/i;
+
 // Kategorie stałego menu. Specjały dnia przychodzą osobno (panel kuchni).
 // sides: true  → klient wybiera dodatek i surówki (w cenie)
 // half:  true  → można zamówić pół porcji
@@ -123,8 +128,8 @@ export const CATEGORIES = [
   },
 ];
 
-// Pół porcji - wszystkie dania
-for (const c of CATEGORIES) for (const it of c.items) it.half = true;
+// Pół porcji - wszystkie dania poza BEZ_POLOWKI
+for (const c of CATEGORIES) for (const it of c.items) it.half = !BEZ_POLOWKI.test(it.name);
 
 // ═══ Fit menu dla studia jogi (profil joga). Siłownia ma od 04.12.2026 FLEX_CATEGORIES niżej ═══
 // Tylko te 4 dania. Wartości odżywcze SZACUNKOWE (tabele składu żywności, gramatury od kuchni).
@@ -280,7 +285,7 @@ export function parseSpecials(textByGroup) {
         name,
         price: Math.round(zl * 100),
         sides: g.sides && !noSides,
-        half: true,
+        half: !BEZ_POLOWKI.test(name),
         special: true,
       });
     });
@@ -304,7 +309,7 @@ export function unitPrice(item, opts = {}) {
     p += v.delta || 0;
   }
   if (item.half && opts.half) p = Math.round(p * (1 - POL_PORCJI_RABAT) / 100) * 100;
-  p = disc(p);
+  p = disc(p) + OPAKOWANIE;
   if (item.extras && Array.isArray(opts.extras)) {
     for (const e of item.extras) if (opts.extras.includes(e.id)) p += disc(e.price);
   }
