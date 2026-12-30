@@ -2,7 +2,7 @@ import {
   CATEGORIES, PROFILES, profileCategories, isHidden, SPECIAL_GROUPS, DODATKI, DODATKI_ALL, SUROWKI, LIMIT_DODATKI, LIMIT_SUROWKI,
   findItem, unitPrice, halfPrice, zl, OPEN_FROM, OPEN_TO, LEAD_MIN, SLOT_STEP, PIETRA,
   ASAP, setDiscount, disc, gymAfterNoon, GYM_EXTRA_FROM, pickupSlots, orderWindowOpen, ORDER_CLOSED_MSG,
-} from './menu.js?v=25';
+} from './menu.js?v=26';
 import { API_URL } from './config.js?v=11';
 
 // Tajny kod miejsca z linku (?m=…). Bez niego nie da się zamówić.
@@ -130,7 +130,7 @@ const THEMES = {
     formH: 'Dla kogo ten obiad?',
     formP: 'Imię lub numer boczny i telefon. Zadzwonimy albo napiszemy SMS, gdy jedzenie będzie gotowe do odbioru. Zapamiętamy to na tym telefonie.',
     note: 'Menu na odbiór',
-    foot: 'Odbiór w bistro: Kombatantów 30. Zamówienia online przyjmujemy Pon.-Sob. 8:30-18:30.',
+    foot: 'Odbiór w bistro: Kombatantów 30. Zamówienia online przyjmujemy Pon.-Sob. 8:30-16:30.',
     doneH: 'Przyjęte, <em>szerokiej drogi!</em>',
   },
 };
@@ -276,7 +276,7 @@ function openMenuRefresh() {
   else if (!windowOpen()) { cb.hidden = false; cb.textContent = ORDER_CLOSED_MSG + ' Menu możesz już przejrzeć.'; }
   else if (timed() ? !slotsFor(today).length : asapDay() !== today) { cb.hidden = false; cb.textContent = `Na dziś już nie zdążymy. Możesz zamówić na ${dayLabel(nextWorkday(today), today).long}.`; }
   else cb.hidden = true;
-  $('#leadInfo').textContent = isPickup() ? `Odbiór w bistro: Kombatantów 30, Gorzów Wlkp. Zamów na już albo na konkretną godzinę. Damy znać SMS-em, kiedy będzie gotowe.` : (!profLoc().office && fixedTimes().length) ? `Darmowy dowóz do: ${profLoc().name}, o stałych godzinach (${fixedTimes().join(', ')}). Zamów najpóźniej 90 minut wcześniej.` : profLoc().office ? 'Zamów najpóźniej 90 minut przed dostawą. Dowozimy Pon.-Sob. 11:30-18:30.' : (isGym() ? `Dowozimy na siłownię: ${profLoc().name}. Fit menu zamówisz cały dzień, specjały dnia, dania obiadowe i desery od 12:00.` : isGaleria() ? `Dowozimy do: ${profLoc().name}. Ceny w menu są już o 10% niższe dla Was.` : `Dowozimy do: ${profLoc().name}.`);
+  $('#leadInfo').textContent = isPickup() ? `Odbiór w bistro: Kombatantów 30, Gorzów Wlkp. Zamów na już albo na konkretną godzinę. Damy znać SMS-em, kiedy będzie gotowe.` : (!profLoc().office && fixedTimes().length) ? `Darmowy dowóz do: ${profLoc().name}, o stałych godzinach (${fixedTimes().join(', ')}). Zamów najpóźniej 90 minut wcześniej.` : profLoc().office ? 'Zamów najpóźniej 90 minut przed dostawą. Dowozimy Pon.-Sob. 11:30-16:30.' : (isGym() ? `Dowozimy na siłownię: ${profLoc().name}. Fit menu zamówisz cały dzień, specjały dnia, dania obiadowe i desery od 12:00.` : isGaleria() ? `Dowozimy do: ${profLoc().name}. Ceny w menu są już o 10% niższe dla Was.` : `Dowozimy do: ${profLoc().name}.`);
   renderHalfPromo();
   renderMenu();
   updateCartbar();
